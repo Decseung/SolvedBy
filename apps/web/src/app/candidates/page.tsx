@@ -72,7 +72,7 @@ async function Browse({
         aria-label="직무"
         className="mt-6 overflow-x-auto border-b border-line"
       >
-        <ul className="flex gap-6">
+        <ul className="flex gap-4 sm:gap-6">
           {tabs.map(([role, label]) => (
             <li key={label} className="shrink-0">
               <Link
@@ -89,14 +89,20 @@ async function Browse({
       <Form
         action="/candidates"
         key={skill ?? ""}
-        className="mt-5 flex max-w-[440px] gap-2"
+        className="mt-5 flex max-w-[480px] items-center gap-2"
       >
         {jobRole && <input type="hidden" name="jobRole" value={jobRole} />}
+        <label
+          htmlFor="skill"
+          className="mr-1 shrink-0 text-[15px] font-medium"
+        >
+          기술 이름
+        </label>
         <input
+          id="skill"
           type="search"
           name="skill"
-          aria-label="기술 이름으로 찾기"
-          placeholder="기술 이름, 예: React"
+          placeholder="예: React"
           defaultValue={skill}
           maxLength={50}
           className="h-11 min-w-0 grow border border-[#8a8fa8] px-3 text-base placeholder:text-muted"
@@ -207,7 +213,7 @@ function Skeleton() {
   return (
     <>
       <div className="mt-6 h-[45px] border-b border-line" />
-      <div className="mt-5 h-11 max-w-[440px] bg-mist" />
+      <div className="mt-5 h-11 max-w-[480px] bg-mist" />
       <Rows />
     </>
   );

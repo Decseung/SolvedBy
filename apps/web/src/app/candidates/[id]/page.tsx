@@ -72,17 +72,15 @@ async function Candidate({
               {candidate.skills.length > 0 && (
                 <div>
                   <dt className="text-muted">쓰는 기술</dt>
-                  <dd className="mt-0.5 text-base">
-                    {candidate.skills.map((skill, i) => (
-                      <span key={skill}>
-                        {i > 0 && ", "}
-                        <Link
-                          href={`/candidates?skill=${encodeURIComponent(skill)}`}
-                          className="font-semibold text-blue underline-offset-4 hover:underline"
-                        >
-                          {skill}
-                        </Link>
-                      </span>
+                  <dd className="flex flex-wrap gap-x-4 text-base">
+                    {candidate.skills.map((skill) => (
+                      <Link
+                        key={skill}
+                        href={`/candidates?skill=${encodeURIComponent(skill)}`}
+                        className="inline-flex h-11 min-w-11 items-center font-semibold text-blue underline underline-offset-4 hover:text-ink"
+                      >
+                        {skill}
+                      </Link>
                     ))}
                   </dd>
                 </div>

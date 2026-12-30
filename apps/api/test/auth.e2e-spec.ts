@@ -14,7 +14,7 @@ describe('회원가입과 로그인', () => {
   const password = 'correct-horse-battery';
 
   // 요청 횟수 제한이 테스트끼리 섞이지 않게 테스트마다 앱을 새로 켠다.
-  beforeEach(async () => {
+  async function start() {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -22,7 +22,9 @@ describe('회원가입과 로그인', () => {
     setupApp(app);
     await app.init();
     prisma = app.get(PrismaService);
-  });
+  }
+
+  beforeEach(start);
 
   afterEach(async () => {
     await prisma?.user.deleteMany({ where: { email: { endsWith: domain } } });
@@ -148,5 +150,31 @@ describe('회원가입과 로그인', () => {
       await post('/auth/login', attempt).expect(401);
     }
     await post('/auth/login', attempt).expect(429);
+  });
+
+  const loginFrom = (ip: string) =>
+    post('/auth/login', { email: `none@${domain}`, password }).set(
+      'X-Forwarded-For',
+      ip,
+    );
+
+  it('믿는 프록시를 거치면 로그인 횟수를 IP별로 센다', async () => {
+    for (let i = 0; i < 10; i++) {
+      await loginFrom('203.0.113.1').expect(401);
+    }
+    await loginFrom('203.0.113.1').expect(429);
+    await loginFrom('203.0.113.2').expect(401);
+  });
+
+  it('믿지 않는 주소에서 온 X-Forwarded-For는 무시한다', async () => {
+    // 앱을 켤 때 읽는 값이라 이 테스트만 앱을 다시 켠다.
+    await app.close();
+    vi.stubEnv('TRUST_PROXY', '10.0.0.1');
+    await start();
+    vi.unstubAllEnvs();
+    for (let i = 0; i < 10; i++) {
+      await loginFrom(`203.0.113.${i}`).expect(401);
+    }
+    await loginFrom('203.0.113.99').expect(429);
   });
 });

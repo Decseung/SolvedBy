@@ -27,6 +27,8 @@ model Candidate {
   /// 카드 맨 위에 보이는 "내가 해결한 문제" 한 문장
   headline     String
   skills       String[]
+  /// 대소문자를 구분하지 않고 찾기 위한 소문자 사본
+  skillKeys    String[]
   /// 오퍼를 수락하기 전에는 API 응답에 넣지 않는다
   contactEmail String
   /// 작성 중인 카드는 목록에 나오지 않는다

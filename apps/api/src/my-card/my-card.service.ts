@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { toSkillKeys } from '../common/skill-keys.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SaveCardDto } from './dto/save-card.dto.js';
@@ -17,7 +18,7 @@ export class MyCardService {
   async find(userId: string) {
     const card = await this.prisma.candidate.findUnique({
       where: { userId },
-      omit: { userId: true },
+      omit: { userId: true, skillKeys: true },
       include: {
         cases: {
           orderBy: { position: 'asc' },
@@ -30,10 +31,11 @@ export class MyCardService {
   }
 
   async save(userId: string, dto: SaveCardDto) {
+    const data = { ...dto, skillKeys: toSkillKeys(dto.skills) };
     await this.prisma.candidate.upsert({
       where: { userId },
-      create: { ...dto, userId },
-      update: dto,
+      create: { ...data, userId },
+      update: data,
       select: { id: true },
     });
     return this.find(userId);

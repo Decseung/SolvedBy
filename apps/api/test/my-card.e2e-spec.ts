@@ -99,6 +99,19 @@ describe('내 카드', () => {
     expect(second.body.headline).toBe('수정');
   });
 
+  it('기술은 대소문자와 상관없이 찾을 수 있다', async () => {
+    const me = await loginAs();
+    const skill = `Skill-${randomUUID()}`;
+    const saved = await me.put('', { ...card, skills: [skill] }).expect(200);
+    expect(saved.body.skills).toEqual([skill]);
+    await me.post('/cases', problemCase).expect(201);
+    await me.put('/publication', { isPublished: true }).expect(200);
+    const found = await request(app.getHttpServer())
+      .get(`/candidates?skill=${skill.toUpperCase()}`)
+      .expect(200);
+    expect(found.body.total).toBe(1);
+  });
+
   it('남의 해결 사례는 고치거나 지울 수 없다', async () => {
     const owner = await loginAs();
     await owner.put('', card).expect(200);

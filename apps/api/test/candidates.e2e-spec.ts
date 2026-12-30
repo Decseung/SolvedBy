@@ -28,6 +28,7 @@ describe('지원자 카드 API', () => {
       displayName: '테스트',
       headline: '문제를 해결했어요',
       skills: [skill],
+      skillKeys: [skill],
       contactEmail: 'secret@example.com',
     };
     const account = (name: string) => ({
@@ -75,6 +76,7 @@ describe('지원자 카드 API', () => {
   it('공개한 카드만 목록에 나온다', async () => {
     const { body } = await get(`/candidates?skill=${skill}`).expect(200);
     expect(body.total).toBe(1);
+    expect(body.items[0].result).toBe('결과');
     expect(body.items.map((c: { id: string }) => c.id)).toEqual([publicId]);
   });
 

@@ -21,13 +21,21 @@ export class CandidatesService {
     const where: Prisma.CandidateWhereInput = {
       isPublished: true,
       jobRole,
-      ...(skill && { skills: { has: skill } }),
+      ...(skill && { skillKeys: { has: skill.trim().toLowerCase() } }),
     };
 
-    const [items, total] = await this.prisma.$transaction([
+    const [rows, total] = await this.prisma.$transaction([
       this.prisma.candidate.findMany({
         where,
-        select: publicCard,
+        select: {
+          ...publicCard,
+          // 목록에서는 대표 사례의 결과 한 줄만 보여준다.
+          cases: {
+            orderBy: { position: 'asc' },
+            take: 1,
+            select: { result: true },
+          },
+        },
         // 만든 시각이 같아도 페이지마다 순서가 바뀌지 않게 id로 한 번 더 정렬한다.
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
@@ -36,6 +44,10 @@ export class CandidatesService {
       this.prisma.candidate.count({ where }),
     ]);
 
+    const items = rows.map(({ cases, ...card }) => ({
+      ...card,
+      result: cases[0]?.result ?? null,
+    }));
     return { items, total, page, pageSize };
   }
 

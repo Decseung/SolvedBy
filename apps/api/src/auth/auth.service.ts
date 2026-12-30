@@ -1,0 +1,171 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
+import { Prisma } from '../generated/prisma/client.js';
+import { UserRole } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { REFRESH_TTL_MS, REUSE_GRACE_MS } from './auth.constants.js';
+import type { AccessPayload, AuthUser } from './auth.types.js';
+import { LoginDto } from './dto/login.dto.js';
+import { SignupDto } from './dto/signup.dto.js';
+
+const publicUser = {
+  id: true,
+  email: true,
+  role: true,
+  company: { select: { id: true, name: true } },
+} satisfies Prisma.UserSelect;
+
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+@Injectable()
+export class AuthService {
+  // 없는 이메일이어도 똑같이 비밀번호 검사를 해서, 응답 시간으로 가입 여부를 알 수 없게 한다.
+  private readonly dummyHash = argon2.hash(randomUUID());
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  async signup({ email, password, role, companyName }: SignupDto) {
+    const passwordHash = await argon2.hash(password);
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          role,
+          ...(role === UserRole.COMPANY &&
+            companyName && { company: { create: { name: companyName } } }),
+        },
+        select: publicUser,
+      });
+      return { user, tokens: await this.startSession(user) };
+    } catch (error) {
+      // 먼저 조회하지 않고 DB의 unique 제약에 맡겨야 동시에 가입해도 안전하다.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('이미 가입된 이메일입니다.');
+      }
+      throw error;
+    }
+  }
+
+  async login({ email, password }: LoginDto) {
+    const found = await this.prisma.user.findUnique({
+      where: { email },
+      select: { ...publicUser, passwordHash: true },
+    });
+    const matches = await argon2.verify(
+      found?.passwordHash ?? (await this.dummyHash),
+      password,
+    );
+    if (!found || !matches) {
+      throw new UnauthorizedException(
+        '이메일 또는 비밀번호가 올바르지 않습니다.',
+      );
+    }
+    const { passwordHash: _, ...user } = found;
+    return { user, tokens: await this.startSession(user) };
+  }
+
+  async refresh(token: string | undefined) {
+    const saved = token
+      ? await this.prisma.refreshToken.findUnique({
+          where: { tokenHash: hashToken(token) },
+          include: { user: { select: { id: true, role: true } } },
+        })
+      : null;
+    if (!saved || saved.expiresAt <= new Date()) {
+      throw new UnauthorizedException('다시 로그인해 주세요.');
+    }
+
+    if (saved.revokedAt) {
+      if (Date.now() - saved.revokedAt.getTime() < REUSE_GRACE_MS) {
+        throw new ConflictException('이미 재발급된 요청입니다.');
+      }
+      // 이미 쓴 토큰이 한참 뒤에 또 왔다면 복사됐을 수 있으니 그 로그인을 모두 끊는다.
+      await this.revokeFamily(saved.familyId);
+      throw new UnauthorizedException('다시 로그인해 주세요.');
+    }
+
+    const next = await this.prisma.$transaction(async (tx) => {
+      // 동시에 들어와도 DB에서 한 요청만 count 1을 받는다.
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: saved.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count === 0) {
+        throw new ConflictException('이미 재발급된 요청입니다.');
+      }
+      return this.createRefreshToken(tx, saved.userId, saved.familyId);
+    });
+    return { access: await this.signAccess(saved.user), refresh: next };
+  }
+
+  async logout(token: string | undefined) {
+    if (!token) return;
+    const saved = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(token) },
+    });
+    if (saved) await this.revokeFamily(saved.familyId);
+  }
+
+  async me(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: publicUser,
+    });
+    if (!user) throw new UnauthorizedException('로그인이 필요합니다.');
+    return user;
+  }
+
+  private async startSession(user: AuthUser) {
+    return {
+      access: await this.signAccess(user),
+      refresh: await this.createRefreshToken(
+        this.prisma,
+        user.id,
+        randomUUID(),
+      ),
+    };
+  }
+
+  private signAccess({ id, role }: AuthUser) {
+    const payload: AccessPayload = { sub: id, role };
+    return this.jwt.signAsync(payload);
+  }
+
+  private async createRefreshToken(
+    db: Prisma.TransactionClient,
+    userId: string,
+    familyId: string,
+  ) {
+    const token = randomBytes(32).toString('base64url');
+    await db.refreshToken.create({
+      data: {
+        userId,
+        familyId,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      },
+    });
+    return token;
+  }
+
+  private revokeFamily(familyId: string) {
+    return this.prisma.refreshToken.updateMany({
+      where: { familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+}

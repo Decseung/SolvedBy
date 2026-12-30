@@ -1,0 +1,40 @@
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsString,
+  Length,
+  MaxLength,
+} from 'class-validator';
+import { Trim } from '../../common/trim.decorator.js';
+import { JobRole } from '../../generated/prisma/enums.js';
+
+export class SaveCardDto {
+  @Trim()
+  @IsString()
+  @Length(1, 30)
+  displayName: string;
+
+  @IsEnum(JobRole)
+  jobRole: JobRole;
+
+  @Trim()
+  @IsString()
+  @Length(1, 80)
+  headline: string;
+
+  @Trim()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Length(1, 50, { each: true })
+  skills: string[];
+
+  @Trim()
+  @IsEmail()
+  @MaxLength(254)
+  contactEmail: string;
+}

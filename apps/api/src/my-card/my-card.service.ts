@@ -1,0 +1,126 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SaveCardDto } from './dto/save-card.dto.js';
+import { SaveCaseDto } from './dto/save-case.dto.js';
+
+const MAX_CASES = 10;
+
+@Injectable()
+export class MyCardService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async find(userId: string) {
+    const card = await this.prisma.candidate.findUnique({
+      where: { userId },
+      omit: { userId: true },
+      include: {
+        cases: {
+          orderBy: { position: 'asc' },
+          omit: { candidateId: true, position: true },
+        },
+      },
+    });
+    if (!card) throw new NotFoundException('아직 작성한 카드가 없습니다.');
+    return card;
+  }
+
+  async save(userId: string, dto: SaveCardDto) {
+    await this.prisma.candidate.upsert({
+      where: { userId },
+      create: { ...dto, userId },
+      update: dto,
+      select: { id: true },
+    });
+    return this.find(userId);
+  }
+
+  async setPublication(userId: string, isPublished: boolean) {
+    await this.withLockedCard(userId, async (tx, card) => {
+      if (isPublished && (await this.countCases(tx, card.id)) === 0) {
+        throw new ConflictException('해결 사례를 하나 이상 작성해 주세요.');
+      }
+      await tx.candidate.update({
+        where: { id: card.id },
+        data: { isPublished },
+      });
+    });
+    return this.find(userId);
+  }
+
+  async addCase(userId: string, dto: SaveCaseDto) {
+    await this.withLockedCard(userId, async (tx, card) => {
+      if ((await this.countCases(tx, card.id)) >= MAX_CASES) {
+        throw new ConflictException(
+          `해결 사례는 ${MAX_CASES}개까지 작성할 수 있습니다.`,
+        );
+      }
+      const last = await tx.problemCase.aggregate({
+        where: { candidateId: card.id },
+        _max: { position: true },
+      });
+      await tx.problemCase.create({
+        data: {
+          ...dto,
+          candidateId: card.id,
+          position: (last._max.position ?? -1) + 1,
+        },
+      });
+    });
+    return this.find(userId);
+  }
+
+  async updateCase(userId: string, caseId: string, dto: SaveCaseDto) {
+    // 주인까지 조건에 넣어서, 남의 사례는 없는 사례와 똑같이 처리된다.
+    const { count } = await this.prisma.problemCase.updateMany({
+      where: { id: caseId, candidate: { userId } },
+      data: { ...dto, evidenceUrl: dto.evidenceUrl ?? null },
+    });
+    if (count === 0) throw new NotFoundException('해결 사례가 없습니다.');
+    return this.find(userId);
+  }
+
+  async removeCase(userId: string, caseId: string) {
+    await this.withLockedCard(userId, async (tx, card) => {
+      const { count } = await tx.problemCase.deleteMany({
+        where: { id: caseId, candidateId: card.id },
+      });
+      if (count === 0) throw new NotFoundException('해결 사례가 없습니다.');
+      // 여기서 오류를 던지면 위의 삭제도 함께 취소된다.
+      if (card.isPublished && (await this.countCases(tx, card.id)) === 0) {
+        throw new ConflictException(
+          '공개 중인 카드에는 해결 사례가 하나 이상 필요합니다.',
+        );
+      }
+    });
+    return this.find(userId);
+  }
+
+  /**
+   * 카드 한 줄을 잠그고 작업한다. 같은 카드에 대한 다른 작업은 끝날 때까지 기다리므로,
+   * 공개와 마지막 사례 삭제가 동시에 와도 "사례 없는 공개 카드"가 생기지 않는다.
+   */
+  private withLockedCard(
+    userId: string,
+    work: (
+      tx: Prisma.TransactionClient,
+      card: { id: string; isPublished: boolean },
+    ) => Promise<void>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const [card] = await tx.$queryRaw<
+        { id: string; isPublished: boolean }[]
+      >`SELECT "id", "isPublished" FROM "Candidate" WHERE "userId" = ${userId}::uuid FOR UPDATE`;
+      if (!card) throw new NotFoundException('아직 작성한 카드가 없습니다.');
+      await work(tx, card);
+    });
+  }
+
+  private countCases(tx: Prisma.TransactionClient, candidateId: string) {
+    return tx.problemCase.count({ where: { candidateId } });
+  }
+}

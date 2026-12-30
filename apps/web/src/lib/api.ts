@@ -1,0 +1,68 @@
+import "server-only";
+import type { JobRole } from "./job-role";
+
+export interface CandidateCard {
+  id: string;
+  displayName: string;
+  jobRole: JobRole;
+  headline: string;
+  skills: string[];
+  createdAt: string;
+}
+
+export interface CandidateListItem extends CandidateCard {
+  /** 대표 사례의 결과 한 줄 */
+  result: string | null;
+}
+
+export interface ProblemCase {
+  id: string;
+  title: string;
+  problem: string;
+  decision: string;
+  result: string;
+  myRole: string;
+  evidenceUrl: string | null;
+}
+
+export interface CandidateDetail extends CandidateCard {
+  cases: ProblemCase[];
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const request = (path: string) =>
+  fetch(new URL(path, process.env.API_URL), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+
+export async function getCandidates(query: {
+  jobRole?: JobRole;
+  skill?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<Page<CandidateListItem>> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value) params.set(key, String(value));
+  }
+  const res = await request(`/candidates?${params}`);
+  if (!res.ok) throw new Error(`지원자 목록 조회 실패: ${res.status}`);
+  return res.json();
+}
+
+/** 없거나 비공개인 카드, 형식이 틀린 번호는 null */
+export async function getCandidate(
+  id: string,
+): Promise<CandidateDetail | null> {
+  const res = await request(`/candidates/${encodeURIComponent(id)}`);
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`지원자 조회 실패: ${res.status}`);
+  return res.json();
+}

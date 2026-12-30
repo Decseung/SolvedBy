@@ -98,15 +98,20 @@ export default function Home() {
       </main>
 
       <footer className="page-x bg-ink pt-10 pb-8 text-white">
-        <div className="flex flex-wrap justify-between gap-x-10 gap-y-3 text-base">
-          <p>해결한 문제로 신입 개발자를 찾는 곳, SolvedBy</p>
+        <div className="flex flex-wrap justify-between gap-x-10 gap-y-1 text-base">
+          <p className="flex min-h-11 items-center">
+            해결한 문제로 신입 개발자를 찾는 곳, SolvedBy
+          </p>
           <div className="flex gap-6">
-            <Link href="/candidates" className="hover:underline">
+            <Link
+              href="/candidates"
+              className="flex h-11 items-center underline-offset-4 hover:underline"
+            >
               지원자 보기
             </Link>
             <a
               href="https://github.com/Decseung/SolvedBy"
-              className="hover:underline"
+              className="flex h-11 items-center underline-offset-4 hover:underline"
             >
               GitHub
             </a>

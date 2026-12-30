@@ -8,7 +8,7 @@ export default function AccountLayout({
   return (
     <>
       <SiteHeader />
-      <main className="page-x pt-10 pb-24">
+      <main className="page-x pt-8 pb-24 sm:pt-16">
         <div className="mx-auto max-w-[420px]">{children}</div>
       </main>
     </>

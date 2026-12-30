@@ -10,9 +10,15 @@ export default function OffersPage() {
   return (
     <>
       <SiteHeader />
-      <main className="page-x pt-6 pb-24">
-        <div className="max-w-[760px]">
-          <Suspense fallback={<p role="status">오퍼를 불러오는 중이에요…</p>}>
+      <main className="page-x pt-8 pb-24 sm:pt-12">
+        <div className="mx-auto max-w-[760px]">
+          <Suspense
+            fallback={
+              <p role="status" className="text-muted">
+                오퍼를 불러오는 중이에요…
+              </p>
+            }
+          >
             <RequireRole>
               <OfferList />
             </RequireRole>

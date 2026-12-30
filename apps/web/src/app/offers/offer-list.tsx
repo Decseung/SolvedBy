@@ -19,9 +19,6 @@ interface Page<T> {
   pageSize: number;
 }
 
-const button =
-  "flex h-11 items-center border border-[#8a8fa8] px-4 font-medium hover:border-ink hover:bg-mist";
-
 export function OfferList() {
   const { user } = useSession();
   const value = Number(useSearchParams().get("page"));
@@ -40,6 +37,8 @@ export function OfferList() {
 
 function Offers({ received, page }: { received: boolean; page: number }) {
   const [data, setData] = useState<Page<ReceivedOffer | SentOffer>>();
+  /** 남은 기간을 세는 기준. 목록을 받은 시각이다. */
+  const [now, setNow] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [version, setVersion] = useState(0);
@@ -56,6 +55,7 @@ function Offers({ received, page }: { received: boolean; page: number }) {
       .then((next) => {
         if (controller.signal.aborted) return;
         setData(next);
+        setNow(Date.now());
         setError("");
       })
       .catch((cause: Error) => {
@@ -84,50 +84,52 @@ function Offers({ received, page }: { received: boolean; page: number }) {
 
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-bold tracking-tight">
+      <h1 className="display text-[34px] sm:text-[44px]">
         {received ? "받은 오퍼" : "보낸 오퍼"}
       </h1>
-      <p className="mt-1 text-base text-muted">
+      <p className="mt-2 text-muted">
         {received
-          ? "수락한 기업에만 연락 이메일이 공개돼요."
-          : "지원자가 수락하면 연락처가 보여요. 비공개로 바뀐 카드는 열리지 않을 수 있어요."}
+          ? "수락한 기업에만 연락처가 열려요."
+          : "지원자가 수락하면 연락처가 열려요. 비공개로 바뀐 카드는 볼 수 없어요."}
       </p>
       {notice && (
-        <p role="alert" className="mt-5 text-base text-[#b3261e]">
+        <p role="alert" className="mt-6 font-medium text-danger">
           {notice}
         </p>
       )}
       {error ? (
-        <div role="alert" className="mt-8 bg-mist p-6">
+        <div role="alert" className="mt-8 rounded-3xl bg-face p-6">
           <p className="font-semibold">오퍼를 불러오지 못했어요.</p>
-          <p className="mt-1 text-base">{error}</p>
+          <p className="mt-1 text-muted">{error}</p>
           <button
             type="button"
             onClick={retry}
-            className="mt-5 h-11 bg-ink px-5 text-[15px] font-semibold text-white hover:bg-blue"
+            className="button mt-5 bg-brand text-white hover:bg-brand-deep"
           >
             다시 불러오기
           </button>
         </div>
       ) : !data ? (
-        <div role="status" aria-label="오퍼를 불러오는 중" className="mt-6">
+        <div
+          role="status"
+          aria-label="오퍼를 불러오는 중"
+          className="mt-8 grid gap-4"
+        >
           {[0, 1, 2].map((i) => (
-            <div key={i} className="border-t border-line py-5">
-              <div className="h-7 w-3/5 bg-mist" />
-              <div className="mt-2.5 h-16 bg-mist" />
-            </div>
+            <div key={i} className="h-[220px] rounded-[28px] bg-face" />
           ))}
         </div>
       ) : data.items.length === 0 ? (
         <Empty received={received} total={data.total} />
       ) : (
         <>
-          <ul className="mt-6 border-t border-line">
+          <ul className="mt-8 grid gap-4">
             {data.items.map((offer) => (
-              <li key={offer.id} className="border-b border-line py-6">
+              <li key={offer.id}>
                 {"company" in offer ? (
                   <ReceivedOfferItem
                     offer={offer}
+                    now={now}
                     confirming={
                       confirming?.id === offer.id
                         ? confirming.accept
@@ -147,7 +149,7 @@ function Offers({ received, page }: { received: boolean; page: number }) {
                     }}
                   />
                 ) : (
-                  <SentOfferItem offer={offer} />
+                  <SentOfferItem offer={offer} now={now} />
                 )}
               </li>
             ))}
@@ -160,18 +162,29 @@ function Offers({ received, page }: { received: boolean; page: number }) {
 }
 
 function Empty({ received, total }: { received: boolean; total: number }) {
-  const [href, label, text] =
+  const [href, label, text, next] =
     total > 0
-      ? ["/offers", "첫 페이지 보기", "이 페이지에는 오퍼가 없어요."]
+      ? ["/offers", "첫 페이지 보기", "이 페이지에는 오퍼가 없어요.", ""]
       : received
-        ? ["/me/card", "내 카드 보기", "아직 받은 오퍼가 없어요."]
-        : ["/candidates", "지원자 보기", "아직 보낸 오퍼가 없어요."];
+        ? [
+            "/me/card",
+            "내 카드 보기",
+            "아직 받은 오퍼가 없어요.",
+            "카드를 공개해 두면 기업이 읽고 먼저 제안해요.",
+          ]
+        : [
+            "/candidates",
+            "지원자 보기",
+            "아직 보낸 오퍼가 없어요.",
+            "지원자가 해본 일을 읽고 먼저 제안해 보세요.",
+          ];
   return (
-    <div className="mt-8 bg-mist p-6">
-      <p className="font-semibold">{text}</p>
+    <div className="mt-8 rounded-[28px] bg-face px-6 py-14 text-center">
+      <p className="text-xl font-bold tracking-[-0.03em]">{text}</p>
+      {next && <p className="mt-1 text-muted">{next}</p>}
       <Link
         href={href}
-        className="mt-1 inline-flex min-h-11 items-center text-base font-semibold text-blue underline underline-offset-4"
+        className="button mt-6 bg-brand text-white hover:bg-brand-deep"
       >
         {label}
       </Link>
@@ -188,19 +201,25 @@ function Pager({ items, total, page, pageSize }: Page<unknown>) {
   return (
     <nav
       aria-label="페이지"
-      className="mt-6 flex items-center justify-between text-[15px] tabular-nums"
+      className="mt-8 flex items-center justify-between text-base tabular-nums"
     >
       <p className="text-muted">
         {total}건 중 {first}–{last}
       </p>
       <div className="flex gap-2">
         {page > 1 && (
-          <Link href={href(page - 1)} className={button}>
+          <Link
+            href={href(page - 1)}
+            className="button bg-face-deep hover:bg-line"
+          >
             이전
           </Link>
         )}
         {last < total && (
-          <Link href={href(page + 1)} className={button}>
+          <Link
+            href={href(page + 1)}
+            className="button bg-face-deep hover:bg-line"
+          >
             다음
           </Link>
         )}

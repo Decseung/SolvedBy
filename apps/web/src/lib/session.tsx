@@ -156,14 +156,14 @@ export function RequireRole({
 
   if (status === "error") {
     return (
-      <div className="bg-mist p-6">
+      <div className="rounded-3xl bg-face p-6">
         <p role="alert" className="font-semibold">
           로그인 상태를 확인하지 못했어요.
         </p>
         <button
           type="button"
           onClick={() => void reload()}
-          className="mt-4 h-11 border border-[#8a8fa8] bg-white px-4 font-medium hover:border-ink"
+          className="button mt-4 bg-white hover:bg-face-deep"
         >
           다시 시도
         </button>
@@ -179,7 +179,7 @@ export function RequireRole({
   }
   if (role && user.role !== role) {
     return (
-      <div className="bg-mist p-6">
+      <div className="rounded-3xl bg-face p-6">
         <p className="font-semibold">
           {role === "CANDIDATE" ? "지원자" : "기업"} 계정으로만 볼 수 있는
           화면이에요.

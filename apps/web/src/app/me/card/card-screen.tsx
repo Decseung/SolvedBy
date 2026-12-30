@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { Byline } from "@/components/byline";
 import { clearCardDraft, readCardDraft } from "@/lib/card-draft";
 import { api, ApiError } from "@/lib/client-api";
+import { JOB_ROLES } from "@/lib/job-role";
 import { RequireRole } from "@/lib/session";
 import { BasicForm } from "./basic-form";
 import { CaseSection } from "./case-section";
@@ -39,6 +41,7 @@ function CardEditor() {
   const [basic, setBasic] = useState<BasicValues | null>(null);
   const [newCase, setNewCase] = useState<CaseValues | null>(null);
   const [draftSkipped, setDraftSkipped] = useState(false);
+  const [startedPublished, setStartedPublished] = useState(false);
   const appliedDraft = useRef("");
 
   // 다른 화면에 다녀오면 다시 실행되므로, 그사이 랜딩에서 새로 쓴 초안도 여기서 받는다.
@@ -81,6 +84,7 @@ function CardEditor() {
       .then((saved) => {
         if (controller.signal.aborted) return;
         setCard(saved);
+        setStartedPublished(saved?.isPublished ?? false);
         setLoadError("");
         applyDraft(saved);
       })
@@ -92,9 +96,9 @@ function CardEditor() {
 
   if (card === undefined) {
     return loadError ? (
-      <div role="alert" className="mt-8 max-w-[640px] bg-mist p-6">
+      <div role="alert" className="max-w-[640px] rounded-3xl bg-face p-6">
         <p className="font-semibold">카드를 불러오지 못했어요.</p>
-        <p className="mt-1 text-base">{loadError}</p>
+        <p className="mt-1 text-muted">{loadError}</p>
         <button
           type="button"
           onClick={() => {
@@ -110,30 +114,39 @@ function CardEditor() {
       <div
         role="status"
         aria-label="카드를 불러오는 중"
-        className="mt-8 grid max-w-[640px] gap-5"
+        className="grid max-w-[640px] gap-7"
       >
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-[72px] bg-mist" />
+          <div key={i} className="h-[86px] rounded-2xl bg-face" />
         ))}
       </div>
     );
   }
 
-  return (
-    <div className="mt-8 grid max-w-[640px] gap-10">
-      <Publication card={card} dirty={basic !== null} onSaved={setCard} />
+  // 주 버튼은 화면에 하나만 둔다: 기본 정보, 경험, 공개 순서로 다음 할 일에 준다.
+  const basicFirst = !card || basic !== null;
+  const caseFirst =
+    !basicFirst && (card.isPublished || !card.cases.length || newCase !== null);
+  const publication = (
+    <Publication
+      card={card}
+      draft={basic}
+      main={!basicFirst && !caseFirst}
+      onSaved={setCard}
+    />
+  );
 
-      <section aria-labelledby="basic-title">
-        <h2 id="basic-title" className="text-[22px] font-bold tracking-tight">
+  return (
+    <div className="grid gap-14 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16">
+      {/* 좁은 화면에서 공개 중인 카드는 맨 위에, 아직이면 다 쓴 다음에 보인다. 누르자마자 자리가 바뀌지 않게 처음 불러온 상태로 정한다. */}
+      {startedPublished && publication}
+      <section aria-labelledby="basic-title" className="lg:col-start-1">
+        <h2 id="basic-title" className="text-2xl font-bold tracking-[-0.035em]">
           기본 정보
         </h2>
-        {!card && (
-          <p className="mt-1 text-base text-muted">
-            아직 카드가 없어요. 기본 정보부터 저장해 주세요.
-          </p>
-        )}
         <BasicForm
           values={basic ?? basicValues(card)}
+          main={basicFirst}
           onChange={setBasic}
           onSaved={(saved) => {
             setCard(saved);
@@ -142,26 +155,26 @@ function CardEditor() {
         />
       </section>
 
-      <section
-        aria-labelledby="cases-title"
-        className="border-t border-line pt-8"
-      >
-        <h2 id="cases-title" className="text-[22px] font-bold tracking-tight">
-          해결 사례
+      <section aria-labelledby="cases-title" className="lg:col-start-1">
+        <h2 id="cases-title" className="text-2xl font-bold tracking-[-0.035em]">
+          내 경험
         </h2>
         {draftSkipped && (
-          <p className="mt-1 text-base">
-            저장한 해결 사례가 있어서 써보기에서 쓴 내용은 옮기지 않았어요.
+          <p className="mt-1">
+            저장한 경험이 있어서 써보기에서 쓴 내용은 옮기지 않았어요.
           </p>
         )}
         {!card?.cases.length && (
-          <p className="mt-1 text-base text-muted">
-            아직 저장한 사례가 없어요.
+          <p className="mt-1 text-muted">
+            {card || newCase
+              ? "꼭 대단한 일이 아니어도 돼요. 하나면 충분해요."
+              : "기본 정보를 저장하면 이어서 쓸 수 있어요."}
           </p>
         )}
         <CaseSection
           card={card}
           newCase={newCase}
+          main={caseFirst}
           onNewCaseChange={setNewCase}
           onSaved={setCard}
           onAdded={(saved) => {
@@ -173,26 +186,32 @@ function CardEditor() {
           }}
         />
       </section>
+      {!startedPublished && publication}
     </div>
   );
 }
 
 function Publication({
   card,
-  dirty,
+  draft,
+  main,
   onSaved,
 }: {
   card: MyCard | null;
-  dirty: boolean;
+  /** 저장하지 않은 기본 정보 */
+  draft: BasicValues | null;
+  main: boolean;
   onSaved: (card: MyCard) => void;
 }) {
   const id = useId();
   const { busy, error, run } = useAction();
   const published = card?.isPublished ?? false;
+  // 공개 중에는 기업에 실제로 보이는 내용을, 그 전에는 쓰고 있는 내용을 보여준다.
+  const shown = (!published && draft) || basicValues(card);
   const reason = !card
-    ? "기본 정보와 해결 사례를 저장하면 공개할 수 있어요."
+    ? "기본 정보와 경험을 저장하면 공개할 수 있어요."
     : !published && card.cases.length === 0
-      ? "해결 사례를 하나 이상 저장해야 공개할 수 있어요."
+      ? "경험을 하나 이상 저장해야 공개할 수 있어요."
       : "";
 
   const toggle = () =>
@@ -206,41 +225,68 @@ function Publication({
     });
 
   return (
-    <section aria-label="공개 상태" className="bg-mist p-5">
-      <p role="status" className="font-semibold">
+    <section
+      aria-label="공개 상태"
+      className={`self-start rounded-[28px] p-4 transition-colors duration-500 motion-reduce:transition-none sm:p-5 lg:sticky lg:top-[88px] lg:col-start-2 lg:row-span-2 lg:row-start-1 ${published ? "bg-peach" : "bg-face"}`}
+    >
+      {/* 옆 입력 칸의 내용을 카드 모양으로 한 번 더 보여주는 것이라 읽어 주지 않는다. */}
+      <div
+        aria-hidden="true"
+        className="flex min-h-[216px] flex-col rounded-3xl bg-white p-6 shadow-lift"
+      >
+        <p className="text-base font-semibold text-brand">
+          {shown.jobRole ? JOB_ROLES[shown.jobRole] : "직무"}
+        </p>
+        <p
+          className={`display mt-2 mb-6 text-[26px] ${shown.headline.trim() ? "" : "text-hint"}`}
+        >
+          {shown.headline.trim() || "내가 해본 일"}
+        </p>
+        <Byline
+          name={shown.displayName.trim() || "이름"}
+          className="mt-auto font-semibold"
+        />
+      </div>
+      <p role="status" className="mt-5 px-1 text-lg font-bold">
         {published ? "카드를 공개하고 있어요." : "카드가 비공개예요."}
       </p>
       {reason && (
-        <p id={`${id}-reason`} className="mt-1 text-[15px] text-muted">
+        <p id={`${id}-reason`} className="mt-0.5 px-1 text-base text-ink/80">
           {reason}
         </p>
       )}
-      {published && dirty && (
-        <p className="mt-1 text-[15px] text-muted">
+      {published && draft && (
+        <p className="mt-0.5 px-1 text-base text-ink/80">
           저장하지 않은 내용은 공개 카드에 보이지 않아요.
         </p>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={toggle}
           disabled={busy || Boolean(reason)}
           aria-describedby={reason ? `${id}-reason` : undefined}
-          className={published ? `${secondaryButton} bg-white` : primaryButton}
+          className={
+            published
+              ? "button bg-white hover:bg-peach-soft disabled:text-muted"
+              : main || reason
+                ? primaryButton
+                : secondaryButton
+          }
         >
           {busy ? "바꾸는 중…" : published ? "비공개로 바꾸기" : "공개하기"}
         </button>
         {card && published && (
           <Link
             href={`/candidates/${card.id}`}
-            className="inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-4 hover:text-ink"
+            className="button px-3 text-brand-deep underline underline-offset-4 hover:text-ink"
           >
             공개 카드 보기
           </Link>
         )}
       </div>
       {error && (
-        <div className="mt-3">
+        <div className="mt-3 px-1">
           <ErrorText>{error}</ErrorText>
         </div>
       )}

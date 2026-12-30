@@ -24,7 +24,13 @@ const TEXT = {
   },
 };
 
-const input = "h-11 w-full border border-[#8a8fa8] px-3 text-base";
+const ROLES = [
+  { value: "CANDIDATE", label: "지원자", text: "카드를 올려요" },
+  { value: "COMPANY", label: "기업", text: "오퍼를 보내요" },
+] as const;
+
+const input =
+  "mt-2 h-[52px] w-full rounded-2xl bg-face px-4 focus-visible:bg-white focus-visible:outline-offset-0";
 
 export function AccountForm({ mode }: { mode: Mode }) {
   const next = safeNext(useSearchParams().get("next"));
@@ -73,9 +79,7 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
 
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-bold tracking-tight">
-        {text.title}
-      </h1>
+      <h1 className="display text-[34px] sm:text-[40px]">{text.title}</h1>
       {user ? (
         <p role="status" className="mt-6 text-muted">
           이동하는 중…
@@ -83,34 +87,33 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
       ) : (
         <>
           {/* 자바스크립트가 붙기 전에 제출해도 비밀번호가 주소에 남지 않게 post로 둔다. */}
-          <form method="post" onSubmit={submit} className="mt-6 grid gap-5">
+          <form method="post" onSubmit={submit} className="mt-8 grid gap-6">
             {signup && (
               <fieldset>
-                <legend className="text-[15px] font-medium">계정 종류</legend>
-                <div className="flex gap-6">
-                  {(
-                    [
-                      ["CANDIDATE", "지원자"],
-                      ["COMPANY", "기업"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} className="flex h-11 items-center gap-2">
+                <legend className="font-semibold">어떤 계정인가요?</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {ROLES.map(({ value, label, text }) => (
+                    <label
+                      key={value}
+                      className="relative cursor-pointer rounded-2xl bg-face px-4 py-3.5 transition-colors hover:bg-face-deep has-checked:bg-brand-soft has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-brand has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand"
+                    >
                       <input
                         type="radio"
                         name="role"
                         value={value}
                         checked={role === value}
                         onChange={() => setRole(value)}
-                        className="size-5 accent-blue"
+                        className="absolute top-4 right-4 size-5 accent-brand focus-visible:outline-none"
                       />
-                      {label}
+                      <span className="block text-lg font-bold">{label}</span>
+                      <span className="block text-base text-muted">{text}</span>
                     </label>
                   ))}
                 </div>
               </fieldset>
             )}
             <div>
-              <label htmlFor="email" className="text-[15px] font-medium">
+              <label htmlFor="email" className="font-semibold">
                 이메일
               </label>
               <input
@@ -122,18 +125,15 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
                 maxLength={254}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className={`mt-1 ${input}`}
+                className={input}
               />
             </div>
             <div>
-              <label htmlFor="password" className="text-[15px] font-medium">
+              <label htmlFor="password" className="font-semibold">
                 비밀번호
               </label>
               {signup && (
-                <span
-                  id="password-rule"
-                  className="ml-2 text-[15px] text-muted"
-                >
+                <span id="password-rule" className="ml-2 text-base text-muted">
                   10자 이상, 128자까지
                 </span>
               )}
@@ -148,15 +148,15 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
                 aria-describedby={signup ? "password-rule" : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`mt-1 ${input}`}
+                className={input}
               />
             </div>
             {signup && role === "COMPANY" && (
               <div>
-                <label htmlFor="company" className="text-[15px] font-medium">
+                <label htmlFor="company" className="font-semibold">
                   회사 이름
                 </label>
-                <span id="company-rule" className="ml-2 text-[15px] text-muted">
+                <span id="company-rule" className="ml-2 text-base text-muted">
                   100자까지
                 </span>
                 <input
@@ -170,23 +170,23 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
                   aria-describedby="company-rule"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className={`mt-1 ${input}`}
+                  className={input}
                 />
               </div>
             )}
             {error && (
-              <p role="alert" className="text-[15px] text-[#b3261e]">
+              <p role="alert" className="text-base font-medium text-danger">
                 {error}
               </p>
             )}
             <button
               disabled={sending}
-              className="h-11 bg-ink px-5 text-[15px] font-semibold text-white hover:bg-blue disabled:cursor-default disabled:bg-muted"
+              className="button bg-brand text-white hover:bg-brand-deep disabled:cursor-default disabled:bg-muted"
             >
               {sending ? text.sending : text.submit}
             </button>
           </form>
-          <p className="mt-6 text-[15px] text-muted">
+          <p className="mt-6 text-center text-base text-muted">
             {text.other.question}{" "}
             <Link
               href={
@@ -194,7 +194,7 @@ export function Fields({ mode, next }: { mode: Mode; next: string | null }) {
                   ? `${text.other.href}?next=${encodeURIComponent(next)}`
                   : text.other.href
               }
-              className="inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-4"
+              className="inline-flex min-h-11 items-center px-1 font-semibold text-brand underline underline-offset-4"
             >
               {text.other.label}
             </Link>

@@ -19,151 +19,161 @@ const samples = [
   {
     key: 'a',
     displayName: '민서',
-    jobRole: 'FRONTEND' as const,
-    headline: '새로고침하면 사라지던 글을 지켰어요',
-    skills: ['React', 'TypeScript'],
+    jobRole: 'PLANNING' as const,
+    headline: '동아리 첫 전시를 열었어요',
+    skills: ['일정 관리', '노션', '설문 설계'],
     isPublished: true,
     case: {
-      title: '작성 중인 글 자동 저장',
+      title: '동아리 첫 전시 준비',
       problem:
-        '긴 글을 쓰다가 새로고침하면 내용이 모두 사라졌습니다. 다시 쓰지 않고 나가는 사람도 있었습니다.',
+        '사진 동아리에서 처음으로 전시를 열기로 했는데, 해 본 사람이 없어 할 일이 정리되지 않았습니다.',
       decision:
-        '서버에 저장하면 완성되지 않은 글이 쌓여서, 입력이 멈춘 뒤 브라우저에 임시로 저장하도록 했습니다.',
-      result: '새로고침해도 쓰던 곳부터 이어서 쓸 수 있습니다.',
-      myRole:
-        '임시 저장과 복구 안내 화면을 만들었습니다. 글 등록 API는 팀원이 만들었습니다.',
+        '날짜부터 정하면 빠뜨리는 일이 생길 것 같아 장소, 작품, 홍보로 나눠 담당과 마감을 적었습니다. 인화는 늦어질 수 있어 가장 먼저 시작했습니다.',
+      result:
+        '예정한 날에 전시를 열었습니다. 홍보는 더 일찍 시작해야 한다는 것을 배웠습니다.',
+      myRole: '전체 일정과 장소 섭외를 맡았습니다.',
     },
   },
   {
     key: 'b',
     displayName: '지호',
-    jobRole: 'BACKEND' as const,
-    headline: '두 번 들어가던 주문을 한 번으로 만들었어요',
-    skills: ['NestJS', 'PostgreSQL', 'TypeScript'],
+    jobRole: 'DESIGN' as const,
+    headline: '헷갈리던 메뉴판을 한눈에 보이게 했어요',
+    skills: ['피그마', '일러스트레이터'],
     isPublished: true,
     case: {
-      title: '중복 주문 방지',
-      problem: '결제 버튼을 빠르게 두 번 누르면 주문이 두 건 생겼습니다.',
+      title: '카페 메뉴판 다시 만들기',
+      problem:
+        '아르바이트하던 카페에서 손님들이 따뜻한 음료와 차가운 음료의 가격을 자주 다시 물었습니다.',
       decision:
-        '버튼을 막는 것만으로는 느린 통신에서 다시 보내는 요청을 못 막아서, 요청마다 고유 번호를 붙이고 DB에서 중복을 막았습니다.',
-      result: '같은 요청이 반복돼도 주문은 한 건만 생깁니다.',
-      myRole: '주문 API와 DB 제약을 맡았습니다.',
+        '글씨만 키우면 칸이 더 빽빽해질 것 같았습니다. 손님이 고르는 순서대로 종류를 묶고 가격 위치를 한 줄로 맞췄습니다.',
+      result: '주문대에서 가격을 다시 묻는 일이 눈에 띄게 줄었습니다.',
+      myRole:
+        '시안과 인쇄 파일을 만들었습니다. 메뉴 구성과 가격은 사장님이 정했습니다.',
     },
   },
   {
     key: 'c',
-    displayName: '작성 중',
-    jobRole: 'MOBILE' as const,
-    headline: '아직 작성 중인 카드예요',
-    skills: ['React Native'],
+    displayName: '현우',
+    jobRole: 'HR_ADMIN' as const,
+    headline: '동아리 총무로 회비를 관리해 봤어요',
+    skills: ['엑셀', '문서 작성'],
     isPublished: false,
     case: {
-      title: '작성 중',
-      problem: '작성 중',
-      decision: '작성 중',
-      result: '작성 중',
-      myRole: '작성 중',
+      title: '한 학기 회비 관리',
+      problem: '총무를 처음 맡았고 이전 기록은 메모로만 남아 있었습니다.',
+      decision:
+        '기억에 의존하면 잔액이 어긋날 것 같아, 돈을 받거나 쓴 날 바로 적는 표를 만들고 영수증을 함께 모았습니다.',
+      result:
+        '학기 말에 사용 내역을 부원에게 보여줄 수 있었습니다. 현금은 따로 확인해야 한다는 것을 배웠습니다.',
+      myRole: '회비 기록과 정산을 맡았습니다.',
     },
   },
   {
     key: 'd',
     displayName: '서윤',
-    jobRole: 'MOBILE' as const,
-    headline: '키보드에 가려지던 입력 칸을 올렸어요',
-    skills: ['React Native', 'Expo'],
+    jobRole: 'MARKETING' as const,
+    headline: '학과 행사 SNS 계정을 운영해 봤어요',
+    skills: ['인스타그램', '캔바', '글쓰기'],
     isPublished: true,
     case: {
-      title: '채팅 입력 칸 위치',
+      title: '학과 행사 알리기',
       problem:
-        '일부 안드로이드 기기에서 키보드가 올라오면 채팅 입력 칸이 가려졌습니다.',
+        '학과 행사 계정을 맡았는데 게시물을 올려도 같은 질문이 댓글에 반복됐습니다.',
       decision:
-        '기기마다 여백을 정해 두는 대신, 키보드 높이를 받아 입력 칸이 함께 움직이게 했습니다.',
-      result: '키보드 높이가 달라도 입력 칸이 항상 바로 위에 보입니다.',
-      myRole: '채팅 화면 전체를 혼자 만들었습니다.',
+        '게시물을 더 자주 올리기보다 질문을 모았습니다. 장소와 시간을 찾기 어렵다는 것을 보고 첫 장에 날짜, 장소, 신청 방법을 넣었습니다.',
+      result:
+        '같은 질문이 줄었습니다. 꾸미기 전에 필요한 정보가 먼저 보여야 한다는 것을 배웠습니다.',
+      myRole: '게시물 기획과 문구를 맡았습니다. 사진은 학과 친구가 찍었습니다.',
     },
   },
   {
     key: 'e',
     displayName: '도윤',
-    jobRole: 'BACKEND' as const,
-    headline: '목록을 열 때마다 백 번 부르던 조회를 줄였어요',
-    skills: ['Java', 'Spring', 'MySQL'],
+    jobRole: 'SALES' as const,
+    headline: '축제 부스에서 직접 팔아 봤어요',
+    skills: ['고객 응대', '상품 설명', '엑셀'],
     isPublished: true,
     case: {
-      title: '게시글 목록 조회',
+      title: '축제 부스 판매',
       problem:
-        '게시글 50개를 보여줄 때 작성자를 한 명씩 따로 조회해 쿼리가 101번 나갔습니다.',
+        '동아리에서 만든 엽서를 축제에서 팔았는데, 구경만 하고 지나가는 사람이 많았습니다.',
       decision:
-        '캐시를 먼저 붙이면 원인이 가려질 것 같아, 필요한 작성자를 한 번에 가져오도록 바꿨습니다.',
-      result: '목록 한 번에 나가는 쿼리가 101번에서 2번으로 줄었습니다.',
-      myRole: '쿼리 기록을 보고 원인을 찾아 조회 코드를 고쳤습니다.',
+        '가격을 낮추기 전에 무엇을 보고 멈추는지 지켜봤습니다. 직접 써 본 예시를 앞에 놓고, 누구에게 줄 것인지 먼저 물었습니다.',
+      result:
+        '멈춰 서서 고르는 사람이 늘었습니다. 설명보다 먼저 듣는 것이 낫다는 것을 배웠습니다.',
+      myRole: '진열과 손님 응대, 판매 기록을 맡았습니다.',
     },
   },
   {
     key: 'f',
     displayName: '하은',
-    jobRole: 'DATA' as const,
-    headline: '날짜가 하루씩 밀리던 통계를 바로잡았어요',
-    skills: ['Python', 'SQL', 'Airflow'],
+    jobRole: 'SERVICE' as const,
+    headline: '반복되던 환불 문의를 줄였어요',
+    skills: ['고객 응대', '엑셀', '문서 작성'],
     isPublished: true,
     case: {
-      title: '일별 집계 기준 시간',
-      problem: '새벽 주문이 전날 매출로 잡혀 일별 통계가 실제와 달랐습니다.',
+      title: '환불 안내 문구 고치기',
+      problem:
+        '인턴으로 일한 곳에서 환불이 언제 되는지 묻는 문의가 계속 들어왔습니다.',
       decision:
-        '집계가 끝난 숫자를 고치지 않고, 원본 시간을 한국 시간으로 바꾼 뒤 날짜를 나누도록 순서를 바꿨습니다.',
-      result: '일별 합계가 주문 원장과 일치합니다.',
-      myRole: '원인 분석과 집계 쿼리 수정을 맡았습니다.',
+        '답을 빨리 보내는 것만으로는 문의가 줄지 않았습니다. 문의를 모아 보니 결제 수단마다 걸리는 날이 다른 것을 몰라서였고, 신청 완료 화면에 그 내용을 넣자고 제안했습니다.',
+      result: '같은 내용을 다시 묻는 문의가 줄었습니다.',
+      myRole:
+        '문의 분류와 안내 문구 초안을 맡았습니다. 화면 반영은 담당 팀이 했습니다.',
     },
   },
   {
     key: 'g',
     displayName: '유진',
-    jobRole: 'FRONTEND' as const,
-    headline: '키보드만으로 끝까지 예약할 수 있게 했어요',
-    skills: ['Vue', 'JavaScript'],
+    jobRole: 'LOGISTICS' as const,
+    headline: '자꾸 틀리던 택배 포장을 바로잡았어요',
+    skills: ['재고 확인', '엑셀', '검수'],
     isPublished: true,
     case: {
-      title: '예약 달력 접근성',
+      title: '출고 전 상품 확인',
       problem:
-        '날짜 선택 달력을 마우스로만 쓸 수 있어 키보드 사용자는 예약을 끝낼 수 없었습니다.',
+        '물류센터에서 아르바이트할 때 색상만 다른 상품이 바뀌어 나가는 일이 있었습니다.',
       decision:
-        '달력을 새로 바꾸기보다 방향키 이동과 현재 위치 안내를 기존 달력에 더했습니다.',
-      result: '마우스 없이 날짜 선택부터 예약 완료까지 할 수 있습니다.',
-      myRole: '달력 컴포넌트 수정과 화면 낭독기 확인을 맡았습니다.',
+        '더 천천히 보자고 하는 것만으로는 부족해 보였습니다. 비슷한 상품이 바로 옆 칸에 있는 것이 원인이라고 보고, 칸을 떨어뜨리고 색 이름표를 붙이자고 제안했습니다.',
+      result: '같은 상품이 바뀌어 다시 들어오는 일이 줄었습니다.',
+      myRole:
+        '실수 기록 정리와 이름표 붙이기를 맡았습니다. 칸 배치는 담당자가 정했습니다.',
     },
   },
   {
     key: 'h',
     displayName: '시우',
-    jobRole: 'FULLSTACK' as const,
-    headline: '올리다 끊긴 파일을 이어서 받게 했어요',
-    skills: ['Next.js', 'Node.js', 'AWS'],
+    jobRole: 'EDUCATION' as const,
+    headline: '중학생 수학 멘토링을 해 봤어요',
+    skills: ['수업 준비', '설명하기', '한글'],
     isPublished: true,
     case: {
-      title: '큰 파일 이어 올리기',
+      title: '주 1회 수학 멘토링',
       problem:
-        '큰 영상을 올리다 인터넷이 끊기면 처음부터 다시 올려야 했습니다.',
+        '멘토링에서 만난 학생이 계산은 맞는데 긴 문제가 나오면 손을 대지 못했습니다.',
       decision:
-        '파일을 조각으로 나눠 보내고, 다시 연결되면 서버에 없는 조각만 보내도록 했습니다.',
-      result: '연결이 끊겨도 남은 부분부터 이어서 올립니다.',
-      myRole: '화면과 업로드 API를 모두 맡았습니다.',
+        '문제를 더 풀리기 전에 소리 내어 읽게 해 보니 무엇을 묻는지에서 막혔습니다. 묻는 것에 밑줄을 긋고 아는 것을 먼저 적게 했습니다.',
+      result:
+        '긴 문제도 스스로 식을 세워 보기 시작했습니다. 설명하기 전에 어디서 막히는지 봐야 한다는 것을 배웠습니다.',
+      myRole: '수업 방식을 정하고 연습지를 만들었습니다.',
     },
   },
   {
     key: 'i',
     displayName: '예린',
-    jobRole: 'BACKEND' as const,
-    headline: '한 자리에 두 명이 앉던 예매를 막았어요',
-    skills: ['Kotlin', 'Spring', 'Redis'],
+    jobRole: 'DEVELOPMENT' as const,
+    headline: '두 번 들어가던 신청을 한 번으로 막았어요',
+    skills: ['TypeScript', 'NestJS', 'PostgreSQL'],
     isPublished: true,
     case: {
-      title: '좌석 동시 예매',
-      problem: '두 사람이 같은 좌석을 동시에 누르면 둘 다 예매에 성공했습니다.',
+      title: '스터디 중복 신청 방지',
+      problem:
+        '개인 프로젝트에서 신청 버튼을 빠르게 두 번 누르면 신청이 두 건 생겼습니다.',
       decision:
-        '서버가 여러 대라 메모리 잠금으로는 부족해서, 좌석마다 짧은 잠금을 걸고 DB에서 한 번 더 확인했습니다.',
-      result:
-        '동시에 눌러도 한 명만 예매되고 다른 사람은 바로 안내를 받습니다.',
-      myRole: '예매 API와 동시 요청 테스트를 만들었습니다.',
+        '버튼을 잠그는 것만으로는 다시 보낸 요청을 못 막아서, 한 사람이 같은 스터디에 한 번만 저장되도록 DB에도 제약을 걸었습니다.',
+      result: '같은 요청이 반복돼도 신청은 한 건만 남습니다.',
+      myRole: '신청 화면과 API를 모두 만들었습니다.',
     },
   },
 ];

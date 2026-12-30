@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Byline } from "@/components/byline";
+import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
 
 interface Offer {
@@ -32,18 +33,77 @@ const day = new Intl.DateTimeFormat("ko-KR", {
 const formatDay = (iso: string) => day.format(new Date(iso));
 
 const primary =
-  "h-11 bg-ink px-5 text-[15px] font-semibold text-white hover:bg-blue disabled:bg-muted";
+  "button bg-brand text-white hover:bg-brand-deep disabled:cursor-default disabled:bg-muted";
 const secondary =
-  "h-11 border border-[#8a8fa8] px-4 font-medium hover:border-ink hover:bg-mist disabled:text-muted";
+  "button bg-face-deep hover:bg-line disabled:cursor-default disabled:text-muted";
+const danger =
+  "button bg-danger text-white hover:bg-ink disabled:cursor-default disabled:bg-muted";
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/** 받은 시각 기준으로 남은 기간. 하루가 안 남으면 시간으로 센다. */
+function timeLeft(expiresAt: string, now: number) {
+  const left = new Date(expiresAt).getTime() - now;
+  if (left >= DAY) return `${Math.ceil(left / DAY)}일 남음`;
+  if (left >= HOUR) return `${Math.floor(left / HOUR)}시간 남음`;
+  return "곧 마감";
+}
+
+const isUrgent = (expiresAt: string, now: number) =>
+  new Date(expiresAt).getTime() - now < 3 * DAY;
+
+/** 오른쪽 위에서 상태를 한 단어로 알려준다. */
+function Badge({ offer, now }: { offer: Offer; now: number }) {
+  const [text, color] = {
+    PENDING: [
+      timeLeft(offer.expiresAt, now),
+      isUrgent(offer.expiresAt, now)
+        ? "bg-danger text-white"
+        : "bg-brand-soft text-brand-deep",
+    ],
+    ACCEPTED: ["수락", "bg-peach text-ink"],
+    DECLINED: ["거절", "bg-face-deep text-muted"],
+    EXPIRED: ["기한 지남", "bg-face-deep text-muted"],
+  }[offer.status];
+  return (
+    <span
+      className={`shrink-0 rounded-xl px-3 py-1 text-base font-semibold whitespace-nowrap tabular-nums ${color}`}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** 답할 수 있는 날을 하루 한 칸으로 그린다. */
+function DaysLeft({ offer, now }: { offer: Offer; now: number }) {
+  const end = new Date(offer.expiresAt).getTime();
+  const total = Math.round((end - new Date(offer.createdAt).getTime()) / DAY);
+  const left = Math.ceil((end - now) / DAY);
+  return (
+    <div aria-hidden="true" className="mt-2.5 flex gap-1">
+      {Array.from({ length: total }, (_, i) => (
+        <i
+          key={i}
+          className={`h-2 flex-1 rounded-full ${i < left ? "bg-brand-bright" : "bg-face-deep"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+const panel = "rounded-[28px] p-5 sm:p-7";
 
 export function ReceivedOfferItem({
   offer,
+  now,
   confirming,
   onConfirm,
   onAnswered,
   onConflict,
 }: {
   offer: ReceivedOffer;
+  now: number;
   /** 확인 중인 답(true는 수락). 이 오퍼를 확인 중이 아니면 undefined */
   confirming: boolean | undefined;
   onConfirm: (accept: boolean | undefined) => void;
@@ -80,27 +140,47 @@ export function ReceivedOfferItem({
   }
 
   return (
-    <article>
-      <h2 className="font-serif text-[22px] leading-snug font-semibold tracking-[-0.03em]">
-        {offer.position}
-      </h2>
-      <p className="mt-1 text-[15px] text-muted">
-        <span className="font-semibold text-ink">{offer.company.name}</span>,{" "}
+    <article
+      className={`${panel} ${offer.status === "PENDING" ? "bg-white shadow-lift" : "bg-face"}`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-semibold">{offer.company.name}</p>
+          <h2 className="mt-0.5 text-2xl leading-snug font-bold tracking-[-0.035em]">
+            {offer.position}
+          </h2>
+        </div>
+        <Badge offer={offer} now={now} />
+      </div>
+      <p className="mt-3 whitespace-pre-line">{offer.message}</p>
+      <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 받음
       </p>
-      <p className="mt-3 text-base whitespace-pre-line">{offer.message}</p>
-      <p ref={statusRef} tabIndex={-1} className="mt-4 text-base font-semibold">
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        className={
+          offer.status === "ACCEPTED"
+            ? "mt-5 flex items-center gap-2.5 rounded-2xl bg-peach px-4 py-3.5 font-semibold"
+            : "mt-5 font-semibold"
+        }
+      >
         {offer.status === "PENDING" &&
           `${formatDay(offer.expiresAt)}까지 답할 수 있어요.`}
-        {offer.status === "ACCEPTED" &&
-          "수락했어요. 이 기업에 연락 이메일이 공개됐어요."}
+        {offer.status === "ACCEPTED" && (
+          <>
+            <Tick />
+            수락했어요. 이 기업에 내 연락처가 열렸어요.
+          </>
+        )}
         {offer.status === "DECLINED" && "거절했어요."}
         {offer.status === "EXPIRED" && "답할 기한이 지났어요."}
       </p>
+      {offer.status === "PENDING" && <DaysLeft offer={offer} now={now} />}
       {offer.status === "PENDING" &&
         (confirming !== undefined ? (
-          <div className="mt-3 bg-mist p-4">
-            <p className="text-base">
+          <div className="mt-5 rounded-2xl bg-face p-4 sm:p-5">
+            <p>
               {confirming
                 ? `수락하면 내 연락 이메일이 ${offer.company.name}에 공개돼요. 되돌릴 수 없어요.`
                 : `거절하면 되돌릴 수 없고, ${offer.company.name}에서 다시 제안할 수 없어요.`}
@@ -110,7 +190,7 @@ export function ReceivedOfferItem({
                 type="button"
                 disabled={sending}
                 onClick={() => respond(confirming)}
-                className={primary}
+                className={confirming ? primary : danger}
               >
                 {sending
                   ? "저장하는 중…"
@@ -133,7 +213,7 @@ export function ReceivedOfferItem({
             </div>
           </div>
         ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:flex">
             <button
               ref={acceptRef}
               type="button"
@@ -155,7 +235,7 @@ export function ReceivedOfferItem({
           </div>
         ))}
       {error && (
-        <p role="alert" className="mt-3 text-base text-[#b3261e]">
+        <p role="alert" className="mt-3 text-base font-medium text-danger">
           {error}
         </p>
       )}
@@ -163,40 +243,58 @@ export function ReceivedOfferItem({
   );
 }
 
-export function SentOfferItem({ offer }: { offer: SentOffer }) {
+export function SentOfferItem({
+  offer,
+  now,
+}: {
+  offer: SentOffer;
+  now: number;
+}) {
   const { candidate, contactEmail } = offer;
   return (
-    <article>
-      <h2 className="font-serif text-[22px] leading-snug font-semibold tracking-[-0.03em]">
+    <article className={`${panel} bg-face`}>
+      <div className="flex items-center justify-between gap-4">
+        <Byline
+          name={candidate.displayName}
+          className="min-w-0 font-semibold"
+        />
+        <Badge offer={offer} now={now} />
+      </div>
+      <h2 className="mt-1 text-2xl leading-snug font-bold tracking-[-0.035em]">
         <Link
           href={`/candidates/${candidate.id}`}
-          className="inline-block min-h-11 py-1.5 hover:text-blue hover:underline"
+          className="inline-block min-h-11 rounded-lg py-1.5 hover:text-brand hover:underline"
         >
           {candidate.headline}
         </Link>
       </h2>
-      <Byline name={candidate.displayName} className="text-[15px]" />
-      <p className="mt-3 text-base font-semibold">{offer.position}</p>
-      <p className="mt-1 text-base whitespace-pre-line">{offer.message}</p>
-      <p className="mt-3 text-[15px] text-muted">
+      <p className="mt-3 font-semibold">{offer.position}</p>
+      <p className="mt-0.5 whitespace-pre-line">{offer.message}</p>
+      <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 보냄
       </p>
-      <p className="mt-1 text-base font-semibold">
-        {offer.status === "PENDING" &&
-          `답을 기다리는 중이에요. 기한은 ${formatDay(offer.expiresAt)}까지예요.`}
-        {offer.status === "ACCEPTED" && "지원자가 수락했어요."}
-        {offer.status === "DECLINED" && "지원자가 거절했어요."}
-        {offer.status === "EXPIRED" && "답 없이 기한이 지났어요."}
-      </p>
-      {contactEmail && (
-        <p className="text-base">
-          연락처{" "}
-          <a
-            href={`mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}`}
-            className="inline-flex min-h-11 items-center font-semibold break-all text-blue underline underline-offset-4"
-          >
-            {contactEmail}
-          </a>
+      {offer.status === "ACCEPTED" ? (
+        <div className="mt-5 rounded-2xl bg-peach px-4 py-3.5">
+          <p className="flex items-center gap-2.5 font-semibold">
+            <Tick />
+            지원자가 수락했어요.
+          </p>
+          {contactEmail && (
+            <a
+              href={`mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}`}
+              aria-label={`${contactEmail}로 메일 쓰기`}
+              className="inline-flex min-h-11 items-center rounded-lg text-[17px] font-bold tracking-[-0.03em] break-all sm:text-xl underline decoration-2 underline-offset-4 hover:text-brand-deep"
+            >
+              {contactEmail}
+            </a>
+          )}
+        </div>
+      ) : (
+        <p className="mt-5 font-semibold">
+          {offer.status === "PENDING" &&
+            `답을 기다리는 중이에요. 기한은 ${formatDay(offer.expiresAt)}까지예요.`}
+          {offer.status === "DECLINED" && "지원자가 거절했어요."}
+          {offer.status === "EXPIRED" && "답 없이 기한이 지났어요."}
         </p>
       )}
     </article>

@@ -1,25 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
 import { useSession } from "@/lib/session";
 
+const box = "rounded-[28px] p-6 md:p-8";
+const floating = `${box} bg-white shadow-lift`;
+const heading = "text-2xl font-bold tracking-[-0.04em]";
 const primary =
-  "inline-flex min-h-11 items-center bg-ink px-5 text-[15px] font-semibold text-white hover:bg-blue disabled:bg-muted";
+  "button w-full bg-brand text-white hover:bg-brand-deep disabled:bg-hint";
+const field =
+  "mt-2 w-full rounded-2xl bg-face px-4 text-base focus-visible:bg-white";
 
 export function OfferBox({ candidateId }: { candidateId: string }) {
   const { status, user, reload } = useSession();
 
-  if (status === "loading") return <div className="mt-6 h-11" />;
+  if (status === "loading") {
+    return <div className="h-[204px] rounded-[28px] bg-face" />;
+  }
   if (status === "error") {
     return (
-      <div role="alert" className="mt-6 max-w-[460px] text-[15px]">
-        <p>로그인 상태를 확인하지 못해서 오퍼를 보낼 수 없어요.</p>
+      <div role="alert" className={`${box} bg-face`}>
+        <p className="font-[650]">
+          로그인 상태를 확인하지 못해서 오퍼를 보낼 수 없어요.
+        </p>
         <button
           type="button"
           onClick={() => reload()}
-          className="mt-2 h-11 border border-[#8a8fa8] px-4 font-medium hover:border-ink hover:bg-mist"
+          className="button mt-5 bg-face-deep hover:bg-line"
         >
           다시 시도
         </button>
@@ -28,12 +38,20 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
   }
   if (!user) {
     return (
-      <Link
-        href={`/login?next=${encodeURIComponent(`/candidates/${candidateId}`)}`}
-        className={`mt-6 ${primary}`}
-      >
-        기업으로 로그인하고 오퍼 보내기
-      </Link>
+      <section aria-labelledby="offer-title" className={floating}>
+        <h2 id="offer-title" className={heading}>
+          오퍼 보내기
+        </h2>
+        <p className="mt-2 text-base text-muted">
+          기업 계정으로 로그인하면 보낼 수 있어요.
+        </p>
+        <Link
+          href={`/login?next=${encodeURIComponent(`/candidates/${candidateId}`)}`}
+          className={`mt-6 ${primary}`}
+        >
+          기업으로 로그인
+        </Link>
+      </section>
     );
   }
   if (user.role !== "COMPANY") return null;
@@ -77,41 +95,27 @@ function OfferForm({ candidateId }: { candidateId: string }) {
     }
   }
 
-  if (done) {
-    return (
-      <div role="status" className="mt-6 max-w-[460px] bg-mist p-5">
-        <p className="font-semibold">
-          {done === "sent"
-            ? "오퍼를 보냈어요."
-            : "이 지원자에게는 이미 오퍼를 보냈어요."}
-        </p>
-        <Link
-          href="/offers"
-          className="inline-flex min-h-11 items-center text-base font-semibold text-blue underline underline-offset-4"
-        >
-          보낸 오퍼 보기
-        </Link>
-      </div>
-    );
-  }
+  if (done) return <Done sent={done === "sent"} />;
 
   return (
     <form
       noValidate
       onSubmit={submit}
       aria-labelledby="offer-title"
-      className="mt-8 grid max-w-[460px] gap-4"
+      className={floating}
     >
-      <h2 id="offer-title" className="text-[22px] font-bold tracking-tight">
+      <h2 id="offer-title" className={heading}>
         오퍼 보내기
       </h2>
-      <div className="grid gap-1">
-        <label htmlFor="offer-position" className="text-[15px] font-medium">
-          제안하는 직무
-        </label>
-        <p id="offer-position-hint" className="text-[15px] text-muted">
-          {position.length}/80자
-        </p>
+      <div className="mt-6">
+        <div className="flex items-baseline justify-between gap-3 text-base">
+          <label htmlFor="offer-position" className="font-[650]">
+            제안하는 직무
+          </label>
+          <p id="offer-position-hint" className="text-muted tabular-nums">
+            {position.length}/80자
+          </p>
+        </div>
         <input
           id="offer-position"
           required
@@ -119,36 +123,70 @@ function OfferForm({ candidateId }: { candidateId: string }) {
           value={position}
           onChange={(event) => setPosition(event.target.value)}
           aria-describedby="offer-position-hint"
-          className="h-11 w-full border border-[#8a8fa8] px-3 text-base"
+          className={`h-[52px] ${field}`}
         />
       </div>
-      <div className="grid gap-1">
-        <label htmlFor="offer-message" className="text-[15px] font-medium">
-          메시지
-        </label>
-        <p id="offer-message-hint" className="text-[15px] text-muted">
-          10자 이상, {message.length}/2000자
-        </p>
+      <div className="mt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
+          <label htmlFor="offer-message" className="font-[650]">
+            메시지
+          </label>
+          <p id="offer-message-hint" className="text-muted tabular-nums">
+            10자 이상, {message.length}/2000자
+          </p>
+        </div>
         <textarea
           id="offer-message"
           required
           minLength={10}
           maxLength={2000}
-          rows={7}
+          rows={5}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           aria-describedby="offer-message-hint"
-          className="w-full border border-[#8a8fa8] px-3 py-2.5 text-base"
+          className={`block resize-y py-3 ${field}`}
         />
       </div>
       {error && (
-        <p role="alert" className="text-base text-[#b3261e]">
+        <p role="alert" className="mt-4 text-base text-danger">
           {error}
         </p>
       )}
-      <button disabled={sending} className={`justify-self-start ${primary}`}>
+      <button disabled={sending} className={`mt-6 ${primary}`}>
         {sending ? "보내는 중…" : "오퍼 보내기"}
       </button>
     </form>
+  );
+}
+
+function Done({ sent }: { sent: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // 긴 폼이 사라지면서 결과가 화면 밖으로 밀리지 않게 초점을 옮긴다.
+  useEffect(() => ref.current?.focus(), []);
+
+  return (
+    <div
+      ref={ref}
+      role="status"
+      tabIndex={-1}
+      className={`scroll-mt-24 outline-none ${box} ${sent ? "bg-peach" : "bg-face"}`}
+    >
+      {sent && <Tick className="mb-5 size-11" />}
+      <p className={heading}>
+        {sent ? "오퍼를 보냈어요" : "이미 오퍼를 보냈어요"}
+      </p>
+      <p className={`mt-2 text-base ${sent ? "" : "text-muted"}`}>
+        {sent
+          ? "지원자는 14일 안에 답할 수 있어요."
+          : "한 지원자에게는 한 번만 보낼 수 있어요."}
+      </p>
+      <Link
+        href="/offers"
+        className={`button mt-6 ${sent ? "bg-white hover:bg-peach-soft" : "bg-face-deep hover:bg-line"}`}
+      >
+        보낸 오퍼 보기
+      </Link>
+    </div>
   );
 }

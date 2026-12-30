@@ -9,16 +9,14 @@ export default function MyCardPage() {
   return (
     <>
       <SiteHeader />
-      <main className="page-x pt-6 pb-24">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">
-          내 카드
-        </h1>
-        <p className="mt-1 text-base text-muted">
-          해결한 문제를 적어 두면 기업이 읽고 오퍼를 보내요.
-        </p>
-        <Suspense>
-          <CardScreen />
-        </Suspense>
+      <main className="page-x pt-8 pb-24 sm:pt-12">
+        <div className="mx-auto max-w-[1120px]">
+          <h1 className="display text-[34px] sm:text-[44px]">내 카드</h1>
+          <p className="mt-2 mb-8 text-muted sm:mb-10">짧게 써도 괜찮아요.</p>
+          <Suspense>
+            <CardScreen />
+          </Suspense>
+        </div>
       </main>
     </>
   );

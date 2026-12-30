@@ -44,7 +44,7 @@ export class MyCardService {
   async setPublication(userId: string, isPublished: boolean) {
     await this.withLockedCard(userId, async (tx, card) => {
       if (isPublished && (await this.countCases(tx, card.id)) === 0) {
-        throw new ConflictException('해결 사례를 하나 이상 작성해 주세요.');
+        throw new ConflictException('경험을 하나 이상 작성해 주세요.');
       }
       await tx.candidate.update({
         where: { id: card.id },
@@ -58,7 +58,7 @@ export class MyCardService {
     await this.withLockedCard(userId, async (tx, card) => {
       if ((await this.countCases(tx, card.id)) >= MAX_CASES) {
         throw new ConflictException(
-          `해결 사례는 ${MAX_CASES}개까지 작성할 수 있습니다.`,
+          `경험은 ${MAX_CASES}개까지 작성할 수 있습니다.`,
         );
       }
       const last = await tx.problemCase.aggregate({
@@ -77,12 +77,12 @@ export class MyCardService {
   }
 
   async updateCase(userId: string, caseId: string, dto: SaveCaseDto) {
-    // 주인까지 조건에 넣어서, 남의 사례는 없는 사례와 똑같이 처리된다.
+    // 주인까지 조건에 넣어서, 남의 경험은 없는 경험과 똑같이 처리된다.
     const { count } = await this.prisma.problemCase.updateMany({
       where: { id: caseId, candidate: { userId } },
       data: { ...dto, evidenceUrl: dto.evidenceUrl ?? null },
     });
-    if (count === 0) throw new NotFoundException('해결 사례가 없습니다.');
+    if (count === 0) throw new NotFoundException('해당 경험이 없습니다.');
     return this.find(userId);
   }
 
@@ -91,11 +91,11 @@ export class MyCardService {
       const { count } = await tx.problemCase.deleteMany({
         where: { id: caseId, candidateId: card.id },
       });
-      if (count === 0) throw new NotFoundException('해결 사례가 없습니다.');
+      if (count === 0) throw new NotFoundException('해당 경험이 없습니다.');
       // 여기서 오류를 던지면 위의 삭제도 함께 취소된다.
       if (card.isPublished && (await this.countCases(tx, card.id)) === 0) {
         throw new ConflictException(
-          '공개 중인 카드에는 해결 사례가 하나 이상 필요합니다.',
+          '공개 중인 카드에는 경험이 하나 이상 필요합니다.',
         );
       }
     });
@@ -104,7 +104,7 @@ export class MyCardService {
 
   /**
    * 카드 한 줄을 잠그고 작업한다. 같은 카드에 대한 다른 작업은 끝날 때까지 기다리므로,
-   * 공개와 마지막 사례 삭제가 동시에 와도 "사례 없는 공개 카드"가 생기지 않는다.
+   * 공개와 마지막 경험 삭제가 동시에 와도 "경험 없는 공개 카드"가 생기지 않는다.
    */
   private withLockedCard(
     userId: string,

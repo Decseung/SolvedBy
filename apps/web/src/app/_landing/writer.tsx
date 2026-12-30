@@ -2,130 +2,159 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { Byline } from "@/components/byline";
 import { saveCardDraft, type CardDraft } from "@/lib/card-draft";
-import { useWriterName } from "./writer-name";
+import s from "./landing.module.css";
 
-const EXAMPLE = {
-  headline: "자꾸 풀리는 로그인을 고쳤어요",
-  problem: "여러 화면이 동시에 토큰을 새로 받으면서 로그인이 풀렸습니다.",
-  decision: "요청을 막지 않고, 겹친 재발급을 하나로 합쳤습니다.",
-  result: "여러 요청이 한꺼번에 와도 로그인이 유지됩니다.",
-};
-type Field = keyof typeof EXAMPLE;
+type Field = "headline" | "problem" | "decision" | "result";
 
-const QUESTIONS: { field: Field; label: string; max: number }[] = [
-  { field: "headline", label: "무엇을 해결했나요?", max: 40 },
-  { field: "problem", label: "어떤 문제였나요?", max: 120 },
-  { field: "decision", label: "왜 그렇게 풀었나요?", max: 120 },
-  { field: "result", label: "무엇이 달라졌나요?", max: 120 },
+// 해본 일과 해결한 일을 번갈아 보여 준다.
+const EXAMPLES: Record<Field, string>[] = [
+  {
+    headline: "동아리 첫 전시를 열었어요",
+    problem: "작품은 있는데 보여 줄 곳이 없었어요.",
+    decision: "동네 카페에 부탁해 벽 한쪽을 빌렸어요.",
+    result: "모르는 사람에게 처음으로 감상을 들었어요.",
+  },
+  {
+    headline: "되풀이되던 문의를 줄였어요",
+    problem: "같은 질문이 매일 수십 번 들어왔어요.",
+    decision: "자주 묻는 다섯 가지를 먼저 보여줬어요.",
+    result: "기다리는 사람이 눈에 띄게 줄었어요.",
+  },
+  {
+    headline: "우리 동네 지도를 만들었어요",
+    problem: "이사 온 친구들이 갈 만한 가게를 몰랐어요.",
+    decision: "직접 가 본 곳만 골라 지도에 적었어요.",
+    result: "이제 친구들이 약속 장소를 여기서 골라요.",
+  },
+  {
+    headline: "안 읽히던 안내문을 바꿨어요",
+    problem: "신청 방법을 몰라 되묻는 사람이 많았어요.",
+    decision: "글을 줄이고 순서를 그림으로 그렸어요.",
+    result: "안내문만 보고 신청할 수 있게 됐어요.",
+  },
 ];
 
+const DETAILS: { field: Field; label: string }[] = [
+  { field: "problem", label: "어떤 상황이었나요?" },
+  { field: "decision", label: "무엇을, 왜 그렇게 했나요?" },
+  { field: "result", label: "무엇이 달라졌거나, 무엇을 배웠나요?" },
+];
+const FIELDS: Field[] = ["headline", "problem", "decision", "result"];
+const EMPTY = { headline: "", problem: "", decision: "", result: "" };
+
+/** 카드 위에 바로 쓴다. 회색 예시가 내 글로 바뀌면서 카드가 완성된다. */
 export function Writer() {
   const id = useId();
-  const [text, setText] = useState(EXAMPLE);
-  const [name, setName] = useWriterName();
-  const shown = (field: Field) => text[field].trim() || EXAMPLE[field];
-  // 고치지 않은 예시는 남의 경험이라 카드로 옮기지 않는다.
-  const keepDraft = () => {
+  const [text, setText] = useState<Record<Field, string>>(EMPTY);
+  const [name, setName] = useState("");
+  const [turn, setTurn] = useState(0);
+  const example = EXAMPLES[turn % EXAMPLES.length];
+  const filled = FIELDS.filter((field) => text[field].trim()).length;
+  const done = filled === FIELDS.length;
+
+  // 예시와 똑같은 칸은 내 경험이 아니라서 옮기지 않는다.
+  function keepDraft() {
     const draft: CardDraft = {};
-    for (const { field } of QUESTIONS) {
+    for (const field of FIELDS) {
       const value = text[field].trim();
-      if (value && value !== EXAMPLE[field]) draft[field] = value;
+      if (value && !EXAMPLES.some((item) => item[field] === value)) {
+        draft[field] = value;
+      }
     }
     if (name.trim()) draft.displayName = name.trim();
     saveCardDraft(draft);
-  };
-  const input =
-    "mt-1.5 w-full resize-none bg-coal px-4 py-3 text-[17px] leading-normal text-white placeholder:text-blue-soft hover:bg-[#262938] focus-visible:outline-offset-0";
+  }
+
+  const area = (field: Field, max: number) => (
+    // 뒤에 깔린 같은 글이 높이를 정해서 입력 칸이 글 길이만큼 늘어난다.
+    <span className={s.grow} data-text={text[field] || example[field]}>
+      <textarea
+        id={`${id}-${field}`}
+        rows={1}
+        maxLength={max}
+        value={text[field]}
+        placeholder={example[field]}
+        onChange={(event) =>
+          setText({ ...text, [field]: event.target.value.replace(/\n/g, " ") })
+        }
+      />
+    </span>
+  );
 
   return (
-    <section
-      id="write"
-      aria-labelledby={`${id}-title`}
-      className="grid md:grid-cols-2 md:grid-rows-[1fr_auto]"
-    >
+    <section id="write" className={s.writer} aria-labelledby={`${id}-title`}>
+      <div className={s.writerHead}>
+        <h2 id={`${id}-title`} className={s.h2}>
+          카드에 바로 써 보세요
+        </h2>
+        <p>회색 예시를 누르고 내 이야기로 바꿔 보세요.</p>
+      </div>
+
       <form
-        className="page-x order-2 grid content-start gap-4 bg-ink pt-6 pb-14 text-white md:order-none md:pt-24 md:pb-16"
+        className={s.paper}
+        data-done={done}
         onSubmit={(event) => event.preventDefault()}
       >
-        {QUESTIONS.map(({ field, label, max }) => (
-          <label key={field} className="enter block max-w-[34rem] font-medium">
-            {label}
-            <textarea
-              rows={field === "headline" ? 1 : 2}
-              maxLength={max}
-              value={text[field]}
-              onChange={(e) => setText({ ...text, [field]: e.target.value })}
-              className={input}
+        <div className={s.paperMain}>
+          <label htmlFor={`${id}-headline`}>무엇을 해봤나요?</label>
+          <div className={s.paperTitle}>{area("headline", 40)}</div>
+          <div className={s.paperName}>
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={s.ring}>
+              <circle cx="24" cy="24" r="20" />
+              <circle
+                cx="24"
+                cy="24"
+                r="20"
+                pathLength={4}
+                strokeDasharray="4 4"
+                strokeDashoffset={4 - filled}
+              />
+              <path d="m15.5 24.6 6 6 11.2-12.4" pathLength={1} />
+            </svg>
+            <input
+              aria-label="이름이나 별명"
+              maxLength={8}
+              value={name}
+              placeholder="이름"
+              autoComplete="off"
+              onChange={(event) => setName(event.target.value)}
             />
-          </label>
-        ))}
-        <label className="enter block max-w-[16rem] font-medium">
-          이름이나 별명
-          <input
-            maxLength={8}
-            value={name}
-            placeholder="예: 민서"
-            autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
-            className={input}
-          />
-        </label>
-        <div className="enter mt-4">
-          <Link
-            href="/me/card"
-            onClick={keepDraft}
-            className="button bg-green text-ink hover:bg-white"
-          >
-            이 내용으로 카드 만들기
-          </Link>
-          <p className="mt-2 text-[15px] text-blue-soft">
-            고치지 않은 예시 문구는 옮기지 않아요.
-          </p>
+          </div>
+        </div>
+        <div className={s.paperDetails}>
+          {DETAILS.map(({ field, label }) => (
+            <div key={field}>
+              <label htmlFor={`${id}-${field}`}>{label}</label>
+              {area(field, 120)}
+            </div>
+          ))}
         </div>
       </form>
 
-      <div className="page-x order-4 bg-mist pt-6 pb-16 md:order-none md:pt-24">
-        <article
-          data-ui="card-preview"
-          aria-live="polite"
-          className="enter flex h-full flex-col bg-white p-6 md:max-h-[640px] lg:p-10"
+      <div className={s.writerFoot}>
+        <p role="status">
+          {done
+            ? "카드가 완성됐어요."
+            : filled > 0
+              ? `${FIELDS.length - filled}칸 남았어요.`
+              : ""}
+        </p>
+        <button
+          type="button"
+          className={`${s.button} ${s.plain}`}
+          onClick={() => setTurn(turn + 1)}
         >
-          <p className="font-serif text-[28px] leading-[1.32] font-semibold tracking-[-0.04em] text-balance lg:text-[clamp(36px,3.6vw,56px)] lg:leading-[1.22]">
-            {shown("headline")}
-          </p>
-          <p className="mt-5 text-[17px] font-semibold lg:text-[22px]">
-            <Byline name={name.trim() || "당신"} />
-          </p>
-          <dl className="mt-10 grid gap-5 md:mt-auto md:pt-10">
-            {(
-              [
-                ["문제", "problem"],
-                ["판단", "decision"],
-                ["결과", "result"],
-              ] as const
-            ).map(([label, field]) => (
-              <div key={field} className="grid grid-cols-[3.5rem_1fr]">
-                <dt className="font-semibold text-blue">{label}</dt>
-                <dd>{shown(field)}</dd>
-              </div>
-            ))}
-          </dl>
-        </article>
+          다른 예시 보기
+        </button>
+        <Link
+          href="/me/card"
+          onClick={keepDraft}
+          className={`${s.button} ${s.primary}`}
+        >
+          내 카드로 만들기
+        </Link>
       </div>
-
-      <h2
-        id={`${id}-title`}
-        className="display contents text-[40px] md:text-[clamp(40px,5vw,80px)]"
-      >
-        <span className="page-x order-1 bg-ink pt-16 text-white md:order-none md:pt-0 md:pb-8">
-          겪은 일을 쓰면{" "}
-        </span>
-        <span className="page-x order-3 bg-mist pt-14 md:order-none md:pt-0 md:pb-8">
-          카드가 됩니다
-        </span>
-      </h2>
     </section>
   );
 }

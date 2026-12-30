@@ -59,8 +59,8 @@ describe('오퍼', () => {
         candidate: {
           create: {
             displayName: '지원자',
-            jobRole: 'BACKEND',
-            headline: '문제를 해결했어요',
+            jobRole: 'SERVICE',
+            headline: '동아리 첫 전시를 열었어요',
             skills: [],
             contactEmail: secret,
             isPublished,
@@ -76,8 +76,8 @@ describe('오퍼', () => {
   }
   const offerTo = (candidateId: string) => ({
     candidateId,
-    position: '백엔드 개발자',
-    message: '해결하신 문제를 보고 연락드립니다.',
+    position: '고객지원 담당자',
+    message: '해본 일을 보고 연락드립니다.',
   });
 
   it('기업만 보낼 수 있고, 지원자만 받은 오퍼를 볼 수 있다', async () => {

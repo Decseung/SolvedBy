@@ -3,42 +3,40 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
+import { Logo } from "./logo";
 import { useSession } from "@/lib/session";
 
 const item =
-  "flex h-11 min-w-11 items-center justify-center decoration-2 underline-offset-8 hover:underline aria-[current]:text-blue aria-[current]:underline";
+  "flex h-11 min-w-11 items-center justify-center rounded-xl px-2.5 hover:bg-face aria-[current]:text-brand aria-[current]:font-bold sm:px-3.5";
 
-export function SiteHeader({ onBlue = false }: { onBlue?: boolean }) {
+export function SiteHeader() {
+  // 로그인하면 메뉴가 늘어서, 휴대폰에서도 한 줄에 들어가게 로고를 줄인다.
+  const { user } = useSession();
+
   return (
-    <header
-      className={`page-x flex min-h-16 flex-wrap items-center justify-between gap-x-4 ${onBlue ? "bg-blue text-white" : "bg-white"}`}
-    >
-      <Link
-        href="/"
-        lang="en"
-        className="flex h-11 items-center font-serif text-[22px] font-semibold tracking-tight"
-      >
-        SolvedBy
-      </Link>
-      {/* 동적 주소에서는 usePathname이 요청 시점까지 기다려서, 그동안 현재 위치 표시 없이 그린다. */}
-      <Suspense fallback={<Menu pathname={null} onBlue={onBlue} />}>
-        <CurrentMenu onBlue={onBlue} />
-      </Suspense>
+    <header className="sticky top-0 z-10 bg-white">
+      <div className="page-x mx-auto flex min-h-[68px] max-w-[1480px] flex-wrap items-center justify-between">
+        <Link
+          href="/"
+          aria-label="SolvedBy 홈"
+          className="flex h-11 items-center rounded-lg"
+        >
+          <Logo compact={Boolean(user)} />
+        </Link>
+        {/* 동적 주소에서는 usePathname이 요청 시점까지 기다려서, 그동안 현재 위치 표시 없이 그린다. */}
+        <Suspense fallback={<Menu pathname={null} />}>
+          <CurrentMenu />
+        </Suspense>
+      </div>
     </header>
   );
 }
 
-function CurrentMenu({ onBlue }: { onBlue: boolean }) {
-  return <Menu pathname={usePathname()} onBlue={onBlue} />;
+function CurrentMenu() {
+  return <Menu pathname={usePathname()} />;
 }
 
-function Menu({
-  pathname,
-  onBlue,
-}: {
-  pathname: string | null;
-  onBlue: boolean;
-}) {
+function Menu({ pathname }: { pathname: string | null }) {
   const { status, user, logout } = useSession();
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState("");
@@ -77,9 +75,8 @@ function Menu({
     <>
       <nav
         aria-label="주요 메뉴"
-        className="ml-auto flex flex-wrap justify-end gap-x-3 text-[15px] font-medium sm:gap-x-6 sm:text-base"
+        className="-mr-2.5 ml-auto flex flex-wrap justify-end font-[550] text-base sm:-mr-3.5"
       >
-        {!user && link("/#write", "내 문제 써보기", pending)}
         {link("/candidates", "지원자 보기")}
         {user?.role === "CANDIDATE" && link("/me/card", "내 카드")}
         {user &&
@@ -100,7 +97,7 @@ function Menu({
       {failure && (
         <p
           role="alert"
-          className={`w-full pb-2 text-right text-[15px] ${onBlue ? "text-white" : "text-[#b3261e]"}`}
+          className="w-full pb-2 text-right text-[15px] text-danger"
         >
           로그아웃하지 못했어요. {failure}
         </p>

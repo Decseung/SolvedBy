@@ -5,12 +5,13 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
+import { JobRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('지원자 카드 API', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  // 이 테스트가 만든 데이터만 찾고 지우기 위한 고유 기술 이름
+  // 이 테스트가 만든 데이터만 찾고 지우기 위한 고유 이름
   const skill = `test-${randomUUID()}`;
   let publicId: string;
   let privateId: string;
@@ -26,7 +27,7 @@ describe('지원자 카드 API', () => {
 
     const base = {
       displayName: '테스트',
-      headline: '문제를 해결했어요',
+      headline: '동아리 첫 전시를 열었어요',
       skills: [skill],
       skillKeys: [skill],
       contactEmail: 'secret@example.com',
@@ -40,12 +41,12 @@ describe('지원자 카드 API', () => {
       data: {
         ...base,
         user: { create: account('open') },
-        jobRole: 'BACKEND',
+        jobRole: 'DEVELOPMENT',
         isPublished: true,
         cases: {
           create: {
-            title: '사례',
-            problem: '문제',
+            title: '경험',
+            problem: '상황',
             decision: '판단',
             result: '결과',
             myRole: '역할',
@@ -57,7 +58,7 @@ describe('지원자 카드 API', () => {
       data: {
         ...base,
         user: { create: account('hidden') },
-        jobRole: 'BACKEND',
+        jobRole: 'DEVELOPMENT',
       },
     });
     publicId = opened.id;
@@ -81,16 +82,20 @@ describe('지원자 카드 API', () => {
   });
 
   it('직무로 거를 수 있다', async () => {
-    const hit = await get(`/candidates?skill=${skill}&jobRole=BACKEND`);
-    const miss = await get(`/candidates?skill=${skill}&jobRole=FRONTEND`);
+    const hit = await get(`/candidates?skill=${skill}&jobRole=DEVELOPMENT`);
+    const miss = await get(`/candidates?skill=${skill}&jobRole=DESIGN`);
     expect(hit.body.total).toBe(1);
     expect(miss.body.total).toBe(0);
   });
 
-  it('상세에 해결 사례가 나온다', async () => {
+  it.each(Object.values(JobRole))('직무 값을 받는다: %s', async (value) => {
+    await get(`/candidates?jobRole=${value}`).expect(200);
+  });
+
+  it('상세에 경험이 나온다', async () => {
     const { body } = await get(`/candidates/${publicId}`).expect(200);
     expect(body.cases).toHaveLength(1);
-    expect(body.cases[0].problem).toBe('문제');
+    expect(body.cases[0].problem).toBe('상황');
   });
 
   it('목록과 상세 어디에도 연락처가 없다', async () => {
@@ -110,6 +115,7 @@ describe('지원자 카드 API', () => {
     '/candidates?page=0',
     '/candidates?pageSize=999',
     '/candidates?jobRole=CHEF',
+    '/candidates?jobRole=FRONTEND',
     '/candidates?unknown=1',
   ])('잘못된 요청은 400이다: %s', async (path) => {
     await get(path).expect(400);

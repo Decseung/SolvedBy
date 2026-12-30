@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { Byline } from "@/components/byline";
 import { getCandidates } from "@/lib/api";
 import { isJobRole, JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { RolePicker } from "./role-picker";
 
-export const metadata: Metadata = { title: "해결한 문제" };
+export const metadata: Metadata = { title: "신입들이 해본 일" };
 
 const PAGE_SIZE = 12;
 
@@ -43,12 +44,7 @@ export default function CandidatesPage({
 }: PageProps<"/candidates">) {
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-bold tracking-tight">
-        해결한 문제
-      </h1>
-      <p className="mt-1 text-base text-muted">
-        이력보다 먼저, 무엇을 어떻게 풀었는지 읽어 보세요.
-      </p>
+      <h1 className="display text-[32px] md:text-[44px]">신입들이 해본 일</h1>
       <Suspense fallback={<Skeleton />}>
         <Browse searchParams={searchParams} />
       </Suspense>
@@ -56,122 +52,131 @@ export default function CandidatesPage({
   );
 }
 
+const bar = "mt-5 grid grid-cols-1 gap-2 md:mt-7 md:flex md:gap-3";
+
 async function Browse({
   searchParams,
 }: Pick<PageProps<"/candidates">, "searchParams">) {
   const filter = readFilter(await searchParams);
   const { jobRole, skill } = filter;
-  const tabs: [JobRole | undefined, string][] = [
+  const roles: [JobRole | undefined, string][] = [
     [undefined, "전체"],
     ...(Object.entries(JOB_ROLES) as [JobRole, string][]),
   ];
 
   return (
     <>
-      <nav
-        aria-label="직무"
-        className="mt-6 overflow-x-auto border-b border-line"
-      >
-        <ul className="flex gap-4 sm:gap-6">
-          {tabs.map(([role, label]) => (
-            <li key={label} className="shrink-0">
-              <Link
-                href={listHref({ jobRole: role, skill })}
-                aria-current={role === jobRole ? "page" : undefined}
-                className="flex h-11 items-center border-b-2 border-transparent text-[15px] font-medium text-muted hover:text-ink aria-[current=page]:border-blue aria-[current=page]:text-ink"
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <Form
-        action="/candidates"
-        key={skill ?? ""}
-        className="mt-5 flex max-w-[480px] items-center gap-2"
-      >
-        {jobRole && <input type="hidden" name="jobRole" value={jobRole} />}
-        <label
-          htmlFor="skill"
-          className="mr-1 shrink-0 text-[15px] font-medium"
-        >
-          기술 이름
-        </label>
-        <input
-          id="skill"
-          type="search"
-          name="skill"
-          placeholder="예: React"
-          defaultValue={skill}
-          maxLength={50}
-          className="h-11 min-w-0 grow border border-[#8a8fa8] px-3 text-base placeholder:text-muted"
+      <div className={bar}>
+        <RolePicker
+          filtered={jobRole !== undefined}
+          roles={roles.map(([role, label]) => ({
+            href: listHref({ jobRole: role, skill }),
+            label,
+            current: role === jobRole,
+          }))}
         />
-        <button className="h-11 shrink-0 bg-ink px-5 text-[15px] font-semibold text-white hover:bg-blue">
-          찾기
-        </button>
-      </Form>
-      <Suspense key={listHref(filter)} fallback={<Rows />}>
+        <Form
+          action="/candidates"
+          key={skill ?? ""}
+          className="flex h-[60px] items-center rounded-2xl bg-face pr-2 pl-5 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-brand md:max-w-[460px] md:grow"
+        >
+          {jobRole && <input type="hidden" name="jobRole" value={jobRole} />}
+          <label htmlFor="skill" className="shrink-0 text-base font-[650]">
+            잘 다루는 것
+          </label>
+          <input
+            id="skill"
+            type="search"
+            name="skill"
+            placeholder="예: 엑셀"
+            defaultValue={skill}
+            maxLength={50}
+            className="h-full min-w-0 grow px-2.5 text-base font-[550] outline-none placeholder:font-normal placeholder:text-hint"
+          />
+          <button className="h-11 shrink-0 rounded-xl bg-face-deep px-4 text-base font-[650] hover:bg-line">
+            찾기
+          </button>
+        </Form>
+      </div>
+      <Suspense key={listHref(filter)} fallback={<Cards />}>
         <Results filter={filter} />
       </Suspense>
     </>
   );
 }
 
+const grid = "grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3";
+
 async function Results({ filter }: { filter: Filter }) {
+  const { jobRole, skill, page } = filter;
   const { items, total } = await getCandidates({
     ...filter,
     pageSize: PAGE_SIZE,
   });
+  const filtered = Boolean(jobRole || skill);
 
   if (items.length === 0) {
+    const pastEnd = total > 0;
     return (
-      <div className="mt-8 bg-mist p-6">
-        <p className="font-semibold">조건에 맞는 카드가 없어요.</p>
-        <p className="mt-1 text-base">
-          기술 이름을 줄이거나{" "}
+      <div className="mt-6 rounded-3xl bg-face px-6 py-12 md:mt-8 md:px-12 md:py-20">
+        <h2 className="display text-2xl md:text-[32px]">
+          {pastEnd
+            ? "이 쪽에는 카드가 없어요"
+            : filtered
+              ? "맞는 카드가 아직 없어요"
+              : "아직 공개된 카드가 없어요"}
+        </h2>
+        {!pastEnd && filtered && (
+          <p className="mt-3 text-muted">
+            {skill
+              ? "더 짧은 말로 찾거나 전체 카드를 보세요."
+              : "다른 직무를 고르거나 전체 카드를 보세요."}
+          </p>
+        )}
+        {(pastEnd || filtered) && (
           <Link
-            href="/candidates"
-            className="font-semibold text-blue underline underline-offset-4"
+            href={pastEnd ? listHref({ jobRole, skill }) : "/candidates"}
+            className="button mt-7 bg-face-deep hover:bg-line"
           >
-            전체 카드
+            {pastEnd ? "첫 쪽 보기" : "전체 카드 보기"}
           </Link>
-          를 보세요.
-        </p>
+        )}
       </div>
     );
   }
 
-  const first = (filter.page - 1) * PAGE_SIZE + 1;
-  const last = first + items.length - 1;
-  const pageLink =
-    "flex h-11 items-center border border-[#8a8fa8] px-4 font-medium hover:border-ink hover:bg-mist";
+  const pageLink = "button bg-face-deep hover:bg-line";
   return (
     <>
-      <p className="mt-6 text-[15px] text-muted tabular-nums md:-mt-8 md:text-right">
+      <p className="mt-3 mb-1 flex min-h-11 flex-wrap items-center gap-x-4 text-base text-muted tabular-nums md:mt-5">
         카드 {total}장
+        {filtered && (
+          <Link
+            href="/candidates"
+            className="inline-flex h-11 items-center font-[650] text-brand underline-offset-4 hover:underline"
+          >
+            조건 지우기
+          </Link>
+        )}
       </p>
-      <ul className="mt-3 border-t border-line md:mt-5">
+      <ul className={grid}>
         {items.map((card) => (
-          <li key={card.id} className="border-b border-line">
+          <li key={card.id}>
             <Link
               href={`/candidates/${card.id}`}
-              className="group -mx-3 grid gap-x-10 gap-y-3 px-3 py-5 hover:bg-mist md:grid-cols-[1fr_190px] lg:grid-cols-[1fr_240px_200px]"
+              className="flex h-full flex-col rounded-3xl bg-face p-6 transition-[background-color,box-shadow,translate] duration-300 ease-out hover:bg-white hover:shadow-lift motion-safe:hover:-translate-y-1 md:min-h-[248px] md:p-8"
             >
-              <span>
-                <span className="block font-serif text-[21px] leading-snug font-semibold tracking-[-0.03em] group-hover:text-blue md:text-[23px]">
-                  {card.headline}
-                </span>
-                <span className="mt-1.5 block text-base">{card.result}</span>
-              </span>
-              <span className="order-1 text-[15px] text-muted md:order-none md:hidden lg:block lg:pt-1.5">
-                {card.skills.join(", ")}
-              </span>
-              <span className="flex items-center gap-2.5 text-[15px] md:block md:pt-1.5">
-                <Byline name={card.displayName} className="font-semibold" />
-                <span className="text-muted md:mt-1 md:block">
-                  {JOB_ROLES[card.jobRole]}
-                </span>
+              <h2 className="text-[23px] leading-[1.36] font-bold tracking-[-0.04em] md:text-[26px]">
+                {card.headline}
+              </h2>
+              {card.result && (
+                <p className="mt-2.5 line-clamp-2 text-base text-muted">
+                  {card.result}
+                </p>
+              )}
+              <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-7 text-base">
+                <Byline name={card.displayName} className="font-[650]" />
+                <span className="text-muted">{JOB_ROLES[card.jobRole]}</span>
               </span>
             </Link>
           </li>
@@ -180,29 +185,28 @@ async function Results({ filter }: { filter: Filter }) {
       {total > PAGE_SIZE && (
         <nav
           aria-label="페이지"
-          className="mt-6 flex items-center justify-between text-[15px] tabular-nums"
+          className="mt-10 flex items-center justify-center gap-5 text-base tabular-nums"
         >
+          {page > 1 && (
+            <Link
+              href={listHref({ ...filter, page: page - 1 })}
+              className={pageLink}
+            >
+              이전
+            </Link>
+          )}
           <p className="text-muted">
-            {total}장 중 {first}–{last}
+            <span className="font-[650] text-ink">{page}</span> /{" "}
+            {Math.ceil(total / PAGE_SIZE)}쪽
           </p>
-          <div className="flex gap-2">
-            {filter.page > 1 && (
-              <Link
-                href={listHref({ ...filter, page: filter.page - 1 })}
-                className={pageLink}
-              >
-                이전
-              </Link>
-            )}
-            {last < total && (
-              <Link
-                href={listHref({ ...filter, page: filter.page + 1 })}
-                className={pageLink}
-              >
-                다음
-              </Link>
-            )}
-          </div>
+          {page * PAGE_SIZE < total && (
+            <Link
+              href={listHref({ ...filter, page: page + 1 })}
+              className={pageLink}
+            >
+              다음
+            </Link>
+          )}
         </nav>
       )}
     </>
@@ -212,26 +216,30 @@ async function Results({ filter }: { filter: Filter }) {
 function Skeleton() {
   return (
     <>
-      <div className="mt-6 h-[45px] border-b border-line" />
-      <div className="mt-5 h-11 max-w-[480px] bg-mist" />
-      <Rows />
+      <div className={bar}>
+        <div className="h-[60px] rounded-2xl bg-face md:w-[210px]" />
+        <div className="h-[60px] rounded-2xl bg-face md:max-w-[460px] md:grow" />
+      </div>
+      <Cards />
     </>
   );
 }
 
-function Rows() {
+function Cards() {
   return (
-    <div
-      role="status"
-      aria-label="카드를 불러오는 중"
-      className="mt-14 md:mt-5"
-    >
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="border-t border-line py-5">
-          <div className="h-7 w-3/5 bg-mist" />
-          <div className="mt-2.5 h-5 w-2/5 bg-mist" />
-        </div>
-      ))}
+    <div role="status" aria-label="카드를 불러오는 중">
+      <div className="mt-3 mb-1 h-11 md:mt-5" />
+      <div className={grid}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div
+            key={i}
+            className="h-[208px] rounded-3xl bg-face p-6 md:h-[248px] md:p-8"
+          >
+            <div className="h-7 w-4/5 rounded-lg bg-face-deep" />
+            <div className="mt-4 h-5 w-3/5 rounded-lg bg-face-deep" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

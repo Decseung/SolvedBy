@@ -17,7 +17,7 @@ export async function generateMetadata({
   return candidate
     ? {
         title: candidate.headline,
-        description: `${candidate.displayName} 님이 해결한 문제를 읽어 보세요.`,
+        description: `${candidate.displayName} 님이 해본 일을 읽어 보세요.`,
       }
     : { title: "카드를 찾을 수 없어요" };
 }
@@ -29,8 +29,17 @@ export default function CandidatePage({
     <>
       <Link
         href="/candidates"
-        className="inline-flex min-h-11 items-center text-[15px] font-medium text-blue hover:underline"
+        className="-ml-2 inline-flex h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-base font-[550] text-muted hover:bg-face hover:text-ink"
       >
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="size-6 fill-none stroke-current stroke-2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m14.5 6-6 6 6 6" />
+        </svg>
         목록으로
       </Link>
       <Suspense fallback={<Skeleton />}>
@@ -40,6 +49,10 @@ export default function CandidatePage({
   );
 }
 
+const columns =
+  "mt-5 grid gap-16 md:mt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-20";
+const stepLabel = "text-base font-bold text-brand";
+
 async function Candidate({
   params,
 }: Pick<PageProps<"/candidates/[id]">, "params">) {
@@ -48,90 +61,98 @@ async function Candidate({
 
   return (
     <>
-      <article className="mt-3 grid gap-10 lg:grid-cols-[42%_1fr] lg:gap-0">
-        {/* 폼이 있으면 화면보다 길어져 아래쪽에 닿지 못하므로 고정하지 않는다. */}
-        <div className="self-start lg:pr-12 lg:not-has-[form]:sticky lg:not-has-[form]:top-8">
+      <div className={columns}>
+        <article className="min-w-0">
           <header>
-            <h1 className="font-serif text-[24px] leading-[1.32] font-semibold tracking-[-0.04em] md:text-[32px]">
+            <h1 className="display text-[34px] md:text-[52px]">
               {candidate.headline}
             </h1>
-            <p className="mt-4 text-[17px]">
-              <Byline name={candidate.displayName} className="font-semibold" />
+            <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg md:mt-6 md:text-xl">
+              <Byline name={candidate.displayName} className="font-[650]" />
+              <span className="text-muted">{JOB_ROLES[candidate.jobRole]}</span>
             </p>
-          </header>
-
-          <aside
-            aria-label="지원자 정보"
-            className="mt-8 max-w-[460px] bg-mist p-5 text-[15px]"
-          >
-            <dl className="grid gap-4">
-              <div>
-                <dt className="text-muted">직무</dt>
-                <dd className="text-base font-semibold">
-                  {JOB_ROLES[candidate.jobRole]}
-                </dd>
-              </div>
-              {candidate.skills.length > 0 && (
-                <div>
-                  <dt className="text-muted">쓰는 기술</dt>
-                  <dd className="flex flex-wrap gap-x-4 text-base">
-                    {candidate.skills.map((skill) => (
+            {candidate.skills.length > 0 && (
+              <div className="mt-8">
+                <h2 id="skills" className="text-base text-muted">
+                  잘 다루는 것
+                </h2>
+                <ul
+                  aria-labelledby="skills"
+                  className="mt-2 flex flex-wrap gap-2"
+                >
+                  {candidate.skills.map((skill) => (
+                    <li key={skill}>
                       <Link
-                        key={skill}
                         href={`/candidates?skill=${encodeURIComponent(skill)}`}
-                        className="inline-flex h-11 min-w-11 items-center font-semibold text-blue underline underline-offset-4 hover:text-ink"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-face px-4 py-2 text-base font-[550] hover:bg-face-deep"
                       >
                         {skill}
                       </Link>
-                    ))}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-muted">연락처</dt>
-                <dd className="mt-0.5 text-base">
-                  지원자가 오퍼를 수락한 기업에만 공개돼요.
-                </dd>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </dl>
-          </aside>
-          <OfferBox candidateId={candidate.id} />
-        </div>
+            )}
+          </header>
 
-        <div className="grid gap-14">
-          {candidate.cases.map((item) => (
-            <section key={item.id} aria-labelledby={`case-${item.id}`}>
-              <h2
-                id={`case-${item.id}`}
-                className="text-[22px] leading-snug font-bold tracking-tight"
-              >
-                {item.title}
-              </h2>
-              <dl className="mt-5 grid gap-6">
-                <Step label="문제" text={item.problem} />
-                <Step label="판단" text={item.decision} />
-                <Step label="결과" text={item.result} strong />
-                <Step label="맡은 일" text={item.myRole} />
-                {item.evidenceUrl && (
-                  <div className="grid gap-1 sm:grid-cols-[6rem_1fr]">
-                    <dt className="font-semibold text-blue">근거</dt>
-                    <dd>
-                      <a
-                        href={item.evidenceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                        className="font-semibold break-all text-blue underline underline-offset-4"
-                      >
-                        {item.evidenceUrl}
-                      </a>
+          <div className="mt-16 grid max-w-[720px] gap-24 md:mt-24 md:gap-32">
+            {candidate.cases.map((item) => (
+              <section key={item.id} aria-labelledby={`case-${item.id}`}>
+                <h2
+                  id={`case-${item.id}`}
+                  className="display text-[26px] md:text-[32px]"
+                >
+                  {item.title}
+                </h2>
+                <dl className="mt-8 grid gap-10 md:mt-10 md:gap-12">
+                  <Step label="상황" text={item.problem} />
+                  <Step label="한 일" text={item.decision} />
+                  <div className="rounded-3xl bg-face p-6 md:p-9">
+                    <dt className={stepLabel}>결과</dt>
+                    <dd
+                      className={`mt-2 whitespace-pre-line ${
+                        // 짧은 결과만 크게 보여준다. 긴 글이 전부 굵으면 읽기 어렵다.
+                        item.result.length <= 100
+                          ? "text-[22px] leading-normal font-bold tracking-[-0.035em] md:text-[27px]"
+                          : "text-lg leading-[1.75] md:text-[19px]"
+                      }`}
+                    >
+                      {item.result}
                     </dd>
                   </div>
-                )}
-              </dl>
-            </section>
-          ))}
-        </div>
-      </article>
+                  <Step label="맡은 부분" text={item.myRole} />
+                  {item.evidenceUrl && (
+                    <div>
+                      <dt className={stepLabel}>참고 링크</dt>
+                      <dd className="mt-1">
+                        <a
+                          href={item.evidenceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow ugc"
+                          className="inline-flex min-h-11 items-center break-all underline underline-offset-4 hover:text-brand"
+                        >
+                          {item.evidenceUrl}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+            ))}
+          </div>
+        </article>
+
+        {/* 창이 낮으면 폼 아래쪽에 닿지 못하므로 따라오지 않게 한다. */}
+        <aside
+          aria-label="오퍼"
+          className="self-start [@media(min-width:64rem)_and_(min-height:760px)]:sticky [@media(min-width:64rem)_and_(min-height:760px)]:top-[92px]"
+        >
+          <OfferBox candidateId={candidate.id} />
+          <p className="mt-5 px-1 text-base text-muted first:mt-0">
+            연락처는 지원자가 오퍼를 수락한 기업에만 공개돼요.
+          </p>
+        </aside>
+      </div>
       <Suspense>
         <SameRole jobRole={candidate.jobRole} exceptId={candidate.id} />
       </Suspense>
@@ -153,21 +174,24 @@ async function SameRole({
   if (cards.length === 0) return null;
 
   return (
-    <section className="mt-20 grid gap-4 border-t border-line pt-8 lg:grid-cols-[42%_1fr] lg:gap-0">
-      <h2 className="text-[22px] font-bold tracking-tight">
-        {JOB_ROLES[jobRole]} 지원자가 해결한 다른 문제
+    <section className="mt-24 md:mt-36">
+      <h2 className="display text-[26px] md:text-[32px]">
+        다른 {JOB_ROLES[jobRole]} 지원자가 해본 일
       </h2>
-      <ul>
+      <ul className="mt-6 grid gap-3 md:mt-8 md:grid-cols-3 md:gap-4">
         {cards.slice(0, 3).map((card) => (
           <li key={card.id}>
             <Link
               href={`/candidates/${card.id}`}
-              className="group -mx-3 block px-3 py-3 hover:bg-mist"
+              className="flex h-full flex-col rounded-3xl bg-face p-6 transition-[background-color,box-shadow,translate] duration-300 ease-out hover:bg-white hover:shadow-lift motion-safe:hover:-translate-y-1"
             >
-              <span className="block font-serif text-[22px] leading-snug font-semibold tracking-[-0.03em] group-hover:text-blue">
+              <h3 className="text-[21px] leading-[1.38] font-bold tracking-[-0.035em]">
                 {card.headline}
-              </span>
-              <Byline name={card.displayName} className="mt-1 text-[15px]" />
+              </h3>
+              <Byline
+                name={card.displayName}
+                className="mt-auto pt-6 text-base font-[650]"
+              />
             </Link>
           </li>
         ))}
@@ -176,21 +200,11 @@ async function SameRole({
   );
 }
 
-function Step({
-  label,
-  text,
-  strong = false,
-}: {
-  label: string;
-  text: string;
-  strong?: boolean;
-}) {
+function Step({ label, text }: { label: string; text: string }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[6rem_1fr]">
-      <dt className="font-semibold text-blue">{label}</dt>
-      <dd
-        className={`max-w-[38em] whitespace-pre-line ${strong ? "text-lg font-semibold" : ""}`}
-      >
+    <div>
+      <dt className={stepLabel}>{label}</dt>
+      <dd className="mt-2 text-lg leading-[1.75] whitespace-pre-line md:text-[19px]">
         {text}
       </dd>
     </div>
@@ -199,10 +213,13 @@ function Step({
 
 function Skeleton() {
   return (
-    <div role="status" aria-label="카드를 불러오는 중" className="mt-3">
-      <div className="h-12 w-3/5 bg-mist" />
-      <div className="mt-4 h-6 w-40 bg-mist" />
-      <div className="mt-14 h-52 max-w-[760px] bg-mist" />
+    <div role="status" aria-label="카드를 불러오는 중" className={columns}>
+      <div>
+        <div className="h-11 w-4/5 rounded-xl bg-face md:h-16" />
+        <div className="mt-6 h-7 w-44 rounded-lg bg-face" />
+        <div className="mt-16 h-72 max-w-[720px] rounded-3xl bg-face md:mt-24" />
+      </div>
+      <div className="h-[204px] rounded-[28px] bg-face max-lg:hidden" />
     </div>
   );
 }

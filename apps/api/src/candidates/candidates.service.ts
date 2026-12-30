@@ -29,7 +29,7 @@ export class CandidatesService {
         where,
         select: {
           ...publicCard,
-          // 목록에서는 대표 사례의 결과 한 줄만 보여준다.
+          // 목록에서는 대표 경험의 결과 한 줄만 보여준다.
           cases: {
             orderBy: { position: 'asc' },
             take: 1,

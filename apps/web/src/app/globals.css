@@ -58,8 +58,10 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-green);
-    outline-offset: 3px;
+    /* 검은 선의 안팎에 흰 선을 둬서 어떤 배경색 위에서도 보이게 한다. */
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--color-white);
   }
   ::selection {
     background: var(--color-yellow);

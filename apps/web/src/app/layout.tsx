@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Hahmlet } from "next/font/google";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import { SessionProvider } from "@/lib/session";
 
 const hahmlet = Hahmlet({
   subsets: ["latin"],
@@ -21,7 +22,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={hahmlet.variable}>
-      <body>{children}</body>
+      <body>
+        <SessionProvider>{children}</SessionProvider>
+      </body>
     </html>
   );
 }

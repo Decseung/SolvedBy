@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Byline } from "@/components/byline";
+import { saveCardDraft, type CardDraft } from "@/lib/card-draft";
 import { useWriterName } from "./writer-name";
 
 const EXAMPLE = {
@@ -24,6 +26,16 @@ export function Writer() {
   const [text, setText] = useState(EXAMPLE);
   const [name, setName] = useWriterName();
   const shown = (field: Field) => text[field].trim() || EXAMPLE[field];
+  // 고치지 않은 예시는 남의 경험이라 카드로 옮기지 않는다.
+  const keepDraft = () => {
+    const draft: CardDraft = {};
+    for (const { field } of QUESTIONS) {
+      const value = text[field].trim();
+      if (value && value !== EXAMPLE[field]) draft[field] = value;
+    }
+    if (name.trim()) draft.displayName = name.trim();
+    saveCardDraft(draft);
+  };
   const input =
     "mt-1.5 w-full resize-none bg-coal px-4 py-3 text-[17px] leading-normal text-white placeholder:text-blue-soft hover:bg-[#262938] focus-visible:outline-offset-0";
 
@@ -60,6 +72,18 @@ export function Writer() {
             className={input}
           />
         </label>
+        <div className="enter mt-4">
+          <Link
+            href="/me/card"
+            onClick={keepDraft}
+            className="button bg-green text-ink hover:bg-white"
+          >
+            이 내용으로 카드 만들기
+          </Link>
+          <p className="mt-2 text-[15px] text-blue-soft">
+            고치지 않은 예시 문구는 옮기지 않아요.
+          </p>
+        </div>
       </form>
 
       <div className="page-x order-4 bg-mist pt-6 pb-16 md:order-none md:pt-24">

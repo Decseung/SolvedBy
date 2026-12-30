@@ -1,0 +1,196 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { setupApp } from '../src/app.setup.js';
+import type { UserRole } from '../src/generated/prisma/enums.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+describe('오퍼', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const domain = `${randomUUID()}.example.com`;
+  const secret = `secret@${domain}`;
+
+  beforeEach(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  afterEach(async () => {
+    await prisma?.user.deleteMany({ where: { email: { endsWith: domain } } });
+    await app?.close();
+  });
+
+  async function client(id: string, role: UserRole) {
+    const token = await app
+      .get(JwtService, { strict: false })
+      .signAsync({ sub: id, role });
+    return (method: 'get' | 'post' | 'put', path: string, body?: object) =>
+      request(app.getHttpServer())
+        [method](path)
+        .set('Cookie', `access_token=${token}`)
+        .send(body);
+  }
+  const account = () => ({
+    email: `${randomUUID()}@${domain}`,
+    passwordHash: 'x',
+  });
+
+  async function newCompany(name = '테스트 회사') {
+    const user = await prisma.user.create({
+      data: { ...account(), role: 'COMPANY', company: { create: { name } } },
+    });
+    return client(user.id, 'COMPANY');
+  }
+  async function newCandidate(isPublished = true) {
+    const user = await prisma.user.create({
+      data: {
+        ...account(),
+        role: 'CANDIDATE',
+        candidate: {
+          create: {
+            displayName: '지원자',
+            jobRole: 'BACKEND',
+            headline: '문제를 해결했어요',
+            skills: [],
+            contactEmail: secret,
+            isPublished,
+          },
+        },
+      },
+      include: { candidate: true },
+    });
+    return {
+      call: await client(user.id, 'CANDIDATE'),
+      cardId: user.candidate!.id,
+    };
+  }
+  const offerTo = (candidateId: string) => ({
+    candidateId,
+    position: '백엔드 개발자',
+    message: '해결하신 문제를 보고 연락드립니다.',
+  });
+
+  it('기업만 보낼 수 있고, 지원자만 받은 오퍼를 볼 수 있다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    await request(app.getHttpServer())
+      .post('/offers')
+      .send(offerTo(cardId))
+      .expect(401);
+    await call('post', '/offers', offerTo(cardId)).expect(403);
+    await call('get', '/offers/sent').expect(403);
+    await company('get', '/offers/received').expect(403);
+  });
+
+  it('수락하면 그 기업에만 연락처가 보인다', async () => {
+    const chosen = await newCompany('선택된 회사');
+    const other = await newCompany('다른 회사');
+    const { call, cardId } = await newCandidate();
+    const sent = await chosen('post', '/offers', offerTo(cardId)).expect(201);
+    await other('post', '/offers', offerTo(cardId)).expect(201);
+
+    const before = await chosen('get', '/offers/sent').expect(200);
+    expect(sent.text + before.text).not.toContain(secret);
+
+    const inbox = await call('get', '/offers/received').expect(200);
+    expect(inbox.body.total).toBe(2);
+    await call('put', `/offers/${sent.body.id}/response`, {
+      accept: true,
+    }).expect(200);
+
+    const after = await chosen('get', '/offers/sent').expect(200);
+    expect(after.body.items[0]).toMatchObject({
+      status: 'ACCEPTED',
+      contactEmail: secret,
+    });
+    const hidden = await other('get', '/offers/sent').expect(200);
+    expect(hidden.text).not.toContain(secret);
+  });
+
+  it('거절하면 연락처가 보이지 않고 다시 보낼 수도 없다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    const { body } = await company('post', '/offers', offerTo(cardId));
+    await call('put', `/offers/${body.id}/response`, { accept: false }).expect(
+      200,
+    );
+    const sent = await company('get', '/offers/sent').expect(200);
+    expect(sent.body.items[0].status).toBe('DECLINED');
+    expect(sent.text).not.toContain(secret);
+    await company('post', '/offers', offerTo(cardId)).expect(409);
+  });
+
+  it('같은 오퍼를 동시에 여러 번 보내도 하나만 만들어진다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        company('post', '/offers', offerTo(cardId)),
+      ),
+    );
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      201, 409, 409, 409, 409,
+    ]);
+    expect((await call('get', '/offers/received')).body.total).toBe(1);
+  });
+
+  it('비공개 지원자에게는 보낼 수 없다', async () => {
+    const company = await newCompany();
+    const { cardId } = await newCandidate(false);
+    await company('post', '/offers', offerTo(cardId)).expect(404);
+  });
+
+  it('남에게 온 오퍼에는 답할 수 없다', async () => {
+    const company = await newCompany();
+    const owner = await newCandidate();
+    const stranger = await newCandidate();
+    const { body } = await company('post', '/offers', offerTo(owner.cardId));
+    await stranger
+      .call('put', `/offers/${body.id}/response`, { accept: true })
+      .expect(404);
+    const inbox = await owner.call('get', '/offers/received');
+    expect(inbox.body.items[0].status).toBe('PENDING');
+  });
+
+  it('수락과 거절이 동시에 와도 하나만 반영된다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    const { body } = await company('post', '/offers', offerTo(cardId));
+    const path = `/offers/${body.id}/response`;
+    const [yes, no] = await Promise.all([
+      call('put', path, { accept: true }),
+      call('put', path, { accept: false }),
+    ]);
+    expect([yes.status, no.status].sort((a, b) => a - b)).toEqual([200, 409]);
+    const inbox = await call('get', '/offers/received');
+    expect(inbox.body.items[0].status).toBe(
+      yes.status === 200 ? 'ACCEPTED' : 'DECLINED',
+    );
+  });
+
+  it('기한이 지난 오퍼는 수락할 수 없다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    const { body } = await company('post', '/offers', offerTo(cardId));
+    await prisma.offer.update({
+      where: { id: body.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await call('put', `/offers/${body.id}/response`, { accept: true }).expect(
+      409,
+    );
+    const sent = await company('get', '/offers/sent').expect(200);
+    expect(sent.body.items[0].status).toBe('EXPIRED');
+    expect(sent.text).not.toContain(secret);
+  });
+});

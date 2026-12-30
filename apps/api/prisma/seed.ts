@@ -87,5 +87,15 @@ for (const { case: problemCase, ...candidate } of samples) {
     },
   });
 }
+await prisma.user.upsert({
+  where: { email: 'sample-company@example.com' },
+  update: {},
+  create: {
+    email: 'sample-company@example.com',
+    passwordHash,
+    role: 'COMPANY',
+    company: { create: { name: '샘플 회사' } },
+  },
+});
 await prisma.$disconnect();
-console.log(`샘플 지원자 ${samples.length}명 준비 완료`);
+console.log(`샘플 지원자 ${samples.length}명과 샘플 기업 준비 완료`);

@@ -35,6 +35,7 @@ model Candidate {
   updatedAt    DateTime      @updatedAt
   cases        ProblemCase[]
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offers       Offer[]
 
   @@index([isPublished, createdAt])
 }
@@ -75,10 +76,11 @@ model User {
 }
 
 model Company {
-  id     String @id @default(uuid()) @db.Uuid
-  userId String @unique @db.Uuid
+  id     String  @id @default(uuid()) @db.Uuid
+  userId String  @unique @db.Uuid
   name   String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offers Offer[]
 }
 
 model RefreshToken {
@@ -94,4 +96,31 @@ model RefreshToken {
 
   @@index([familyId])
   @@index([userId])
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+/// 기업이 지원자에게 보낸 제안
+model Offer {
+  id          String      @id @default(uuid()) @db.Uuid
+  companyId   String      @db.Uuid
+  candidateId String      @db.Uuid
+  position    String
+  message     String
+  /// 만료는 따로 저장하지 않고 expiresAt으로 판단한다
+  status      OfferStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  expiresAt   DateTime
+  respondedAt DateTime?
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  /// 한 기업은 같은 지원자에게 한 번만 제안할 수 있다
+  @@unique([companyId, candidateId])
+  @@index([candidateId, createdAt])
+  @@index([companyId, createdAt])
 }

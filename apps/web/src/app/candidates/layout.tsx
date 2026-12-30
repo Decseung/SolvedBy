@@ -7,7 +7,7 @@ export default function CandidatesLayout({
 }) {
   return (
     <>
-      <SiteHeader inCandidates />
+      <SiteHeader />
       <main className="page-x pt-6 pb-24">{children}</main>
     </>
   );

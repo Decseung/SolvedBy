@@ -5,6 +5,7 @@ import { cache, Suspense } from "react";
 import { Byline } from "@/components/byline";
 import { getCandidate, getCandidates } from "@/lib/api";
 import { JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { OfferBox } from "./offer-box";
 
 // 제목과 본문이 같은 카드를 쓰므로 한 요청 안에서는 한 번만 부른다.
 const loadCandidate = cache(getCandidate);
@@ -48,7 +49,8 @@ async function Candidate({
   return (
     <>
       <article className="mt-3 grid gap-10 lg:grid-cols-[42%_1fr] lg:gap-0">
-        <div className="self-start lg:sticky lg:top-8 lg:pr-12">
+        {/* 폼이 있으면 화면보다 길어져 아래쪽에 닿지 못하므로 고정하지 않는다. */}
+        <div className="self-start lg:pr-12 lg:not-has-[form]:sticky lg:not-has-[form]:top-8">
           <header>
             <h1 className="font-serif text-[24px] leading-[1.32] font-semibold tracking-[-0.04em] md:text-[32px]">
               {candidate.headline}
@@ -93,6 +95,7 @@ async function Candidate({
               </div>
             </dl>
           </aside>
+          <OfferBox candidateId={candidate.id} />
         </div>
 
         <div className="grid gap-14">

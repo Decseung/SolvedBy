@@ -31,14 +31,14 @@ describe('내 카드', () => {
 
   const card = {
     displayName: '승',
-    jobRole: 'FRONTEND',
-    headline: '로그인이 풀리는 문제를 해결했어요',
-    skills: ['Next.js'],
+    jobRole: 'SERVICE',
+    headline: '반복되던 문의를 줄였어요',
+    skills: ['고객 응대'],
     contactEmail: 'private@example.com',
   };
   const problemCase = {
     title: '토큰 재발급',
-    problem: '문제',
+    problem: '상황',
     decision: '판단',
     result: '결과',
     myRole: '역할',
@@ -99,7 +99,7 @@ describe('내 카드', () => {
     expect(second.body.headline).toBe('수정');
   });
 
-  it('기술은 대소문자와 상관없이 찾을 수 있다', async () => {
+  it('잘 다루는 것은 대소문자와 상관없이 찾을 수 있다', async () => {
     const me = await loginAs();
     const skill = `Skill-${randomUUID()}`;
     const saved = await me.put('', { ...card, skills: [skill] }).expect(200);
@@ -112,7 +112,7 @@ describe('내 카드', () => {
     expect(found.body.total).toBe(1);
   });
 
-  it('남의 해결 사례는 고치거나 지울 수 없다', async () => {
+  it('남의 경험은 고치거나 지울 수 없다', async () => {
     const owner = await loginAs();
     await owner.put('', card).expect(200);
     const { body } = await owner.post('/cases', problemCase).expect(201);
@@ -133,7 +133,7 @@ describe('내 카드', () => {
     await me.put('', { ...card, isPublished: true }).expect(400);
   });
 
-  it('사례가 없으면 공개할 수 없고, 공개 중에는 마지막 사례를 지울 수 없다', async () => {
+  it('경험이 없으면 공개할 수 없고, 공개 중에는 마지막 경험을 지울 수 없다', async () => {
     const me = await loginAs();
     await me.put('', card).expect(200);
     await me.put('/publication', { isPublished: true }).expect(409);
@@ -143,7 +143,7 @@ describe('내 카드', () => {
     expect((await me.get()).body.cases).toHaveLength(1);
   });
 
-  it('공개와 마지막 사례 삭제가 동시에 와도 빈 카드가 공개되지 않는다', async () => {
+  it('공개와 마지막 경험 삭제가 동시에 와도 빈 카드가 공개되지 않는다', async () => {
     const me = await loginAs();
     await me.put('', card).expect(200);
     for (let i = 0; i < 5; i++) {
@@ -165,7 +165,7 @@ describe('내 카드', () => {
     }
   });
 
-  it('사례를 동시에 추가해도 10개를 넘지 않는다', async () => {
+  it('경험을 동시에 추가해도 10개를 넘지 않는다', async () => {
     const me = await loginAs();
     await me.put('', card).expect(200);
     const results = await Promise.all(
@@ -173,6 +173,12 @@ describe('내 카드', () => {
     );
     expect(results.filter((r) => r.status === 201)).toHaveLength(10);
     expect((await me.get()).body.cases).toHaveLength(10);
+  });
+
+  it('옛 직무 값으로는 저장할 수 없다', async () => {
+    const me = await loginAs();
+    await me.put('', { ...card, jobRole: 'FRONTEND' }).expect(400);
+    await me.get().expect(404);
   });
 
   it('위험한 링크와 빈 내용은 거절하고, 링크는 다시 비울 수 있다', async () => {

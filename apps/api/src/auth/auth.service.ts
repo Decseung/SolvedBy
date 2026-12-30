@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { Prisma } from '../generated/prisma/client.js';
+import { isUniqueViolation } from '../common/is-unique-violation.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { UserRole } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { REFRESH_TTL_MS, REUSE_GRACE_MS } from './auth.constants.js';
@@ -50,10 +51,7 @@ export class AuthService {
       return { user, tokens: await this.startSession(user) };
     } catch (error) {
       // 먼저 조회하지 않고 DB의 unique 제약에 맡겨야 동시에 가입해도 안전하다.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException('이미 가입된 이메일입니다.');
       }
       throw error;

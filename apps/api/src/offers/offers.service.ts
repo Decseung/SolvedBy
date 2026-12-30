@@ -1,0 +1,150 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { isUniqueViolation } from '../common/is-unique-violation.js';
+import { PageDto } from '../common/page.dto.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { OfferStatus } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SendOfferDto } from './dto/send-offer.dto.js';
+
+const OFFER_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+const offerFields = {
+  id: true,
+  position: true,
+  message: true,
+  status: true,
+  createdAt: true,
+  expiresAt: true,
+  respondedAt: true,
+} satisfies Prisma.OfferSelect;
+
+// 답하지 않은 채 기한이 지났으면 EXPIRED로 보여준다.
+const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
+  offer: T,
+) => ({
+  ...offer,
+  status:
+    offer.status === OfferStatus.PENDING && offer.expiresAt <= new Date()
+      ? ('EXPIRED' as const)
+      : offer.status,
+});
+
+@Injectable()
+export class OffersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async send(userId: string, { candidateId, position, message }: SendOfferDto) {
+    const companyId = await this.companyIdOf(userId);
+    const candidate = await this.prisma.candidate.findFirst({
+      where: { id: candidateId, isPublished: true },
+      select: { id: true },
+    });
+    if (!candidate) throw new NotFoundException('지원자를 찾을 수 없습니다.');
+
+    try {
+      return await this.prisma.offer.create({
+        data: {
+          companyId,
+          candidateId,
+          position,
+          message,
+          expiresAt: new Date(Date.now() + OFFER_TTL_MS),
+        },
+        select: offerFields,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('이미 오퍼를 보낸 지원자입니다.');
+      }
+      throw error;
+    }
+  }
+
+  async findSent(userId: string, { page, pageSize }: PageDto) {
+    const companyId = await this.companyIdOf(userId);
+    const where = { companyId };
+    const [offers, total] = await this.prisma.$transaction([
+      this.prisma.offer.findMany({
+        where,
+        select: {
+          ...offerFields,
+          candidate: {
+            select: { id: true, displayName: true, headline: true },
+          },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.offer.count({ where }),
+    ]);
+
+    // 연락처는 이 기업의 오퍼를 수락한 지원자 것만 DB에서 읽는다.
+    const contacts = await this.prisma.candidate.findMany({
+      where: {
+        id: { in: offers.map((offer) => offer.candidate.id) },
+        offers: { some: { companyId, status: OfferStatus.ACCEPTED } },
+      },
+      select: { id: true, contactEmail: true },
+    });
+    const emailOf = new Map(contacts.map((c) => [c.id, c.contactEmail]));
+
+    const items = offers.map((offer) => ({
+      ...withExpiry(offer),
+      contactEmail: emailOf.get(offer.candidate.id) ?? null,
+    }));
+    return { items, total, page, pageSize };
+  }
+
+  async findReceived(userId: string, { page, pageSize }: PageDto) {
+    const where = { candidate: { userId } };
+    const [offers, total] = await this.prisma.$transaction([
+      this.prisma.offer.findMany({
+        where,
+        select: { ...offerFields, company: { select: { name: true } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.offer.count({ where }),
+    ]);
+    return { items: offers.map(withExpiry), total, page, pageSize };
+  }
+
+  async respond(userId: string, id: string, accept: boolean) {
+    const mine = { id, candidate: { userId } };
+    const now = new Date();
+    // 확인과 변경을 한 번에 해서, 수락과 거절이 동시에 와도 하나만 반영된다.
+    const { count } = await this.prisma.offer.updateMany({
+      where: { ...mine, status: OfferStatus.PENDING, expiresAt: { gt: now } },
+      data: {
+        status: accept ? OfferStatus.ACCEPTED : OfferStatus.DECLINED,
+        respondedAt: now,
+      },
+    });
+
+    const offer = await this.prisma.offer.findFirst({
+      where: mine,
+      select: { ...offerFields, company: { select: { name: true } } },
+    });
+    if (!offer) throw new NotFoundException('오퍼를 찾을 수 없습니다.');
+    if (count === 0) {
+      throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
+    }
+    return offer;
+  }
+
+  private async companyIdOf(userId: string) {
+    const company = await this.prisma.company.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!company) throw new ForbiddenException('기업 정보가 없습니다.');
+    return company.id;
+  }
+}

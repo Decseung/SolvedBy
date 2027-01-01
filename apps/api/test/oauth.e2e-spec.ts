@@ -240,6 +240,151 @@ describe('소셜 로그인', () => {
     expect(me.body.email).toBe(email);
   });
 
+  describe('로그인한 회원에게 연결', () => {
+    /** 비밀번호로 가입한 회원을 로그인시킨다. */
+    async function member(name = 'member') {
+      const res = await request(app.getHttpServer())
+        .post('/auth/signup')
+        .send({
+          email: `${name}@${run}.example.com`,
+          password: 'correct-horse-battery',
+          role: 'CANDIDATE',
+        })
+        .expect(201);
+      return { id: res.body.id as string, cookie: kept(res) };
+    }
+    const startLink = async (cookie: string[], provider = 'google') => {
+      const res = await request(app.getHttpServer())
+        .post(`/auth/account/links/${provider}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      const url = new URL(res.body.url as string);
+      challenge = url.searchParams.get('code_challenge') ?? '';
+      return { flow: kept(res), state: url.searchParams.get('state') };
+    };
+    async function link(cookie: string[], provider = 'google') {
+      const { flow, state } = await startLink(cookie, provider);
+      return callback(provider, [...cookie, ...flow], {
+        code: 'the-code',
+        state,
+      });
+    }
+    const links = async (cookie: string[]) =>
+      (
+        (await get('/auth/account', cookie).expect(200)).body.providers as {
+          provider: string;
+          isLinked: boolean;
+        }[]
+      )
+        .filter((p) => p.isLinked)
+        .map((p) => p.provider);
+    const unlink = (cookie: string[], provider = 'google') =>
+      request(app.getHttpServer())
+        .delete(`/auth/account/links/${provider}`)
+        .set('Cookie', cookie);
+
+    it('연결하면 같은 이메일이어도 소셜 로그인으로 들어온다', async () => {
+      const { id, cookie } = await member('me');
+      expect(pathOf(await comeBack())).toBe('/login?error=email_exists');
+
+      const done = await link(cookie);
+      expect(pathOf(done)).toBe('/me/account?linked=google');
+      expect(rawCookies(done).join()).not.toContain('access_token');
+      expect(await links(cookie)).toEqual(['google']);
+      // 다시 연결해도 그대로다.
+      expect(pathOf(await link(cookie))).toBe('/me/account?linked=google');
+
+      const login = await comeBack();
+      const me = await get('/auth/me', kept(login)).expect(200);
+      expect(me.body.id).toBe(id);
+      expect(me.body.verifiedEmails).toEqual([email]);
+    });
+
+    it('로그인하지 않으면 시작할 수 없고, 주소로는 시작되지 않는다', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/account/links/google')
+        .expect(401);
+      const { cookie } = await member();
+      await get('/auth/account/links/google', cookie).expect(404);
+    });
+
+    it('다녀오는 동안 로그아웃했거나 사람이 바뀌었으면 연결하지 않는다', async () => {
+      const victim = await member('victim');
+      const other = await member('other');
+      const { flow, state } = await startLink(victim.cookie);
+      const query = { code: 'the-code', state };
+      for (const cookie of [[], other.cookie]) {
+        const res = await callback('google', [...cookie, ...flow], query);
+        expect(pathOf(res)).toBe('/me/account?error=oauth_failed');
+      }
+      await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Cookie', victim.cookie)
+        .expect(204);
+      const res = await callback('google', [...victim.cookie, ...flow], query);
+      expect(pathOf(res)).toBe('/me/account?error=oauth_failed');
+      expect(tokenCalls).toBe(0);
+      expect(
+        await prisma.oAuthAccount.count({
+          where: { providerAccountId: { endsWith: run } },
+        }),
+      ).toBe(0);
+    });
+
+    it('state가 다르거나 취소하면 연결하지 않는다', async () => {
+      const { cookie } = await member();
+      const { flow } = await startLink(cookie);
+      const all = [...cookie, ...flow];
+      expect(
+        pathOf(await callback('google', all, { code: 'the-code', state: 'x' })),
+      ).toBe('/me/account?error=oauth_failed');
+      expect(
+        pathOf(await callback('google', all, { error: 'access_denied' })),
+      ).toBe('/me/account?error=oauth_cancelled');
+      expect(await links(cookie)).toEqual([]);
+    });
+
+    it('다른 회원이 쓰는 소셜 계정은 연결할 수 없다', async () => {
+      const first = await member('first');
+      const second = await member('second');
+      await link(first.cookie);
+      expect(pathOf(await link(second.cookie))).toBe(
+        '/me/account?error=link_taken',
+      );
+      expect(await links(second.cookie)).toEqual([]);
+
+      google({ sub: `another-${run}` });
+      expect(pathOf(await link(first.cookie))).toBe(
+        '/me/account?error=link_exists',
+      );
+    });
+
+    it('연결을 끊으면 그 계정으로 로그인할 수 없다', async () => {
+      const { cookie } = await member();
+      await link(cookie);
+      await unlink(cookie).expect(204);
+      await unlink(cookie).expect(404);
+      expect(pathOf(await comeBack())).toBe('/signup/social');
+    });
+
+    it('하나 남은 로그인 방법은 끊을 수 없다. 동시에 끊어도 같다', async () => {
+      const cookie = kept(await signup(kept(await comeBack())));
+      await unlink(cookie).expect(409);
+      profiles = [{ id: `k-${run}` }];
+      expect(pathOf(await link(cookie, 'kakao'))).toBe(
+        '/me/account?linked=kakao',
+      );
+      const results = await Promise.all([
+        unlink(cookie, 'google'),
+        unlink(cookie, 'kakao'),
+      ]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        204, 409,
+      ]);
+      expect(await links(cookie)).toHaveLength(1);
+    });
+  });
+
   it('기업은 회사 이름이 있어야 가입된다', async () => {
     const waiting = kept(await comeBack());
     await signup(waiting, { role: 'COMPANY' }).expect(400);

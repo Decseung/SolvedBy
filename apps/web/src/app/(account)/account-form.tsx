@@ -43,7 +43,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   oauth_cancelled: "로그인을 취소했어요. 다시 골라 주세요.",
   oauth_failed: "로그인하지 못했어요. 다시 시도해 주세요.",
   email_exists:
-    "이미 가입한 이메일이에요. 처음 가입했던 방법으로 로그인해 주세요.",
+    "이미 가입한 이메일이에요. 처음 가입했던 방법으로 로그인하면 내 계정에서 연결할 수 있어요.",
 };
 
 export function AccountForm({ mode }: { mode: Mode }) {

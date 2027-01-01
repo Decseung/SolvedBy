@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { Logo } from "./logo";
 import { useSession } from "@/lib/session";
 
@@ -37,9 +37,7 @@ function CurrentMenu() {
 }
 
 function Menu({ pathname }: { pathname: string | null }) {
-  const { status, user, logout } = useSession();
-  const [leaving, setLeaving] = useState(false);
-  const [failure, setFailure] = useState("");
+  const { status, user } = useSession();
 
   const link = (href: string, label: string, className = "") => (
     <Link
@@ -57,51 +55,21 @@ function Menu({ pathname }: { pathname: string | null }) {
     </Link>
   );
 
-  async function onLogout() {
-    setLeaving(true);
-    setFailure("");
-    try {
-      await logout();
-    } catch (error) {
-      setFailure((error as Error).message);
-    }
-    setLeaving(false);
-  }
-
   // 확인하는 동안에는 비로그인 메뉴의 자리를 잡아 둬서 덜컥거리지 않게 한다.
   const pending = status === "loading" ? "invisible" : "";
 
   return (
-    <>
-      <nav
-        aria-label="주요 메뉴"
-        className="-mr-2.5 ml-auto flex flex-wrap justify-end font-[550] text-base sm:-mr-3.5"
-      >
-        {link("/candidates", "카드 둘러보기")}
-        {user?.role === "CANDIDATE" && link("/me/card", "내 카드")}
-        {user?.role === "COMPANY" && link("/me/company", "내 회사")}
-        {user && link("/offers", "오퍼")}
-        {user ? (
-          <button
-            type="button"
-            onClick={() => void onLogout()}
-            disabled={leaving}
-            className={item}
-          >
-            {leaving ? "나가는 중…" : "로그아웃"}
-          </button>
-        ) : (
-          link("/login", "로그인", pending)
-        )}
-      </nav>
-      {failure && (
-        <p
-          role="alert"
-          className="w-full pb-2 text-right text-[15px] text-danger"
-        >
-          로그아웃하지 못했어요. {failure}
-        </p>
-      )}
-    </>
+    <nav
+      aria-label="주요 메뉴"
+      className="-mr-2.5 ml-auto flex flex-wrap justify-end font-[550] text-base sm:-mr-3.5"
+    >
+      {link("/candidates", "카드 둘러보기")}
+      {user?.role === "CANDIDATE" && link("/me/card", "내 카드")}
+      {user?.role === "COMPANY" && link("/me/company", "내 회사")}
+      {user && link("/offers", "오퍼")}
+      {user
+        ? link("/me/account", "내 계정")
+        : link("/login", "로그인", pending)}
+    </nav>
   );
 }

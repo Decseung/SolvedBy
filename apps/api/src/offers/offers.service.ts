@@ -8,7 +8,11 @@ import {
 import { isUniqueViolation } from '../common/is-unique-violation.js';
 import { PageDto } from '../common/page.dto.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { OfferMailType, OfferStatus } from '../generated/prisma/enums.js';
+import {
+  OfferMailType,
+  OfferStatus,
+  VerificationStatus,
+} from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SendOfferDto } from './dto/send-offer.dto.js';
 
@@ -34,8 +38,27 @@ const offerFields = {
 
 /** 지원자가 수락할지 정할 때 보는 회사 정보 */
 const companyInfo = {
-  select: { name: true, intro: true, location: true, website: true },
+  select: {
+    name: true,
+    intro: true,
+    location: true,
+    website: true,
+    verification: { select: { status: true } },
+  },
 } satisfies Prisma.CompanyDefaultArgs;
+
+const isApproved = (verification: { status: VerificationStatus } | null) =>
+  verification?.status === VerificationStatus.APPROVED;
+
+const withCompany = <
+  T extends { company: Prisma.CompanyGetPayload<typeof companyInfo> },
+>({
+  company: { verification, ...company },
+  ...offer
+}: T) => ({
+  ...offer,
+  company: { ...company, isVerified: isApproved(verification) },
+});
 
 // 답하지 않은 채 기한이 지났으면 EXPIRED로 보여준다.
 const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
@@ -59,7 +82,7 @@ export class OffersService {
         '급여의 최대 금액이 최소 금액보다 작습니다.',
       );
     }
-    const { id: companyId, intro } = await this.companyOf(userId);
+    const { id: companyId, intro, verification } = await this.companyOf(userId);
     if (!intro) {
       throw new ForbiddenException(
         '회사 소개를 적어야 오퍼를 보낼 수 있습니다.',
@@ -73,6 +96,12 @@ export class OffersService {
     if (!verifiedEmails.some((verified) => verified.email === email)) {
       throw new ForbiddenException(
         '이메일을 인증해야 오퍼를 보낼 수 있습니다.',
+      );
+    }
+    // 아무 회사 이름으로나 지원자에게 접근하지 못하게 한다.
+    if (!isApproved(verification)) {
+      throw new ForbiddenException(
+        '기업 확인이 끝나야 오퍼를 보낼 수 있습니다.',
       );
     }
     const candidate = await this.prisma.candidate.findFirst({
@@ -159,7 +188,12 @@ export class OffersService {
       }),
       this.prisma.offer.count({ where }),
     ]);
-    return { items: offers.map(withExpiry), total, page, pageSize };
+    return {
+      items: offers.map((offer) => withCompany(withExpiry(offer))),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async respond(userId: string, id: string, accept: boolean) {
@@ -190,13 +224,17 @@ export class OffersService {
     if (count === 0) {
       throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
     }
-    return offer;
+    return withCompany(offer);
   }
 
   private async companyOf(userId: string) {
     const company = await this.prisma.company.findUnique({
       where: { userId },
-      select: { id: true, intro: true },
+      select: {
+        id: true,
+        intro: true,
+        verification: { select: { status: true } },
+      },
     });
     if (!company) throw new ForbiddenException('기업 정보가 없습니다.');
     return company;

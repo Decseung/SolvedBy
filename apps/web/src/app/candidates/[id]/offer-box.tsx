@@ -80,6 +80,32 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
       </section>
     );
   }
+  const { verification } = user.company;
+  if (verification?.status !== "APPROVED") {
+    const waiting = verification?.status === "PENDING";
+    return (
+      <section aria-labelledby="offer-title" className={floating}>
+        <h2 id="offer-title" className={heading}>
+          {waiting ? "회사를 확인하고 있어요" : "기업 확인이 필요해요"}
+        </h2>
+        <p className="mt-2 text-base text-muted">
+          {waiting
+            ? "확인이 끝나면 회사 이메일로 알려드려요."
+            : "지원자가 안심하고 답할 수 있게, 확인된 기업만 오퍼를 보내요."}
+        </p>
+        <Link
+          href="/me/company#verification"
+          className={
+            waiting
+              ? "button mt-6 w-full bg-face-deep hover:bg-line"
+              : `mt-6 ${primary}`
+          }
+        >
+          {waiting ? "신청 내용 보기" : "기업 확인하기"}
+        </Link>
+      </section>
+    );
+  }
   // 다른 카드나 다른 계정에 입력과 결과가 남지 않게 한다.
   return (
     <OfferForm key={`${user.id}:${candidateId}`} candidateId={candidateId} />

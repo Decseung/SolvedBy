@@ -13,6 +13,12 @@ import {
 } from "react";
 import { api, ApiError, onSessionExpired } from "./client-api";
 
+/** 기업 확인의 진행 상태. APPROVED여야 오퍼를 보낼 수 있다. */
+export interface Verification {
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  rejectReason: string | null;
+}
+
 export interface CompanyInfo {
   id: string;
   name: string;
@@ -20,6 +26,8 @@ export interface CompanyInfo {
   intro: string | null;
   location: string | null;
   website: string | null;
+  /** 아직 신청하지 않았으면 null */
+  verification: Verification | null;
 }
 
 export interface SessionUser {
@@ -27,6 +35,8 @@ export interface SessionUser {
   /** 카카오와 깃허브로 가입하면 없을 수 있다. */
   email: string | null;
   role: "CANDIDATE" | "COMPANY";
+  /** 기업 확인을 처리하는 운영자인지 */
+  isAdmin: boolean;
   company: CompanyInfo | null;
   /** 인증번호나 소셜 로그인으로 본인 것임을 확인한 이메일 */
   verifiedEmails: string[];

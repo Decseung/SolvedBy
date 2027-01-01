@@ -20,7 +20,10 @@ interface Offer extends OfferTerms {
 }
 
 export interface ReceivedOffer extends Offer {
-  company: Omit<CompanyInfo, "id">;
+  company: Omit<CompanyInfo, "id" | "verification"> & {
+    /** 국세청과 운영자가 확인한 기업인지 */
+    isVerified: boolean;
+  };
 }
 
 export interface SentOffer extends Offer {
@@ -174,7 +177,12 @@ export function ReceivedOfferItem({
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-semibold">{offer.company.name}</p>
+          <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+            {offer.company.name}
+            {offer.company.isVerified && (
+              <span className="text-base text-brand">확인된 기업</span>
+            )}
+          </p>
           <h2 className="mt-0.5 text-2xl leading-snug font-bold tracking-[-0.035em]">
             {offer.position}
           </h2>

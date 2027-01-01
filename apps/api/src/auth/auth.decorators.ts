@@ -2,8 +2,10 @@ import {
   createParamDecorator,
   ExecutionContext,
   SetMetadata,
+  UseGuards,
 } from '@nestjs/common';
 import type { UserRole } from '../generated/prisma/enums.js';
+import { AdminGuard } from './admin.guard.js';
 import type { AuthRequest } from './auth.types.js';
 
 export const IS_PUBLIC = 'isPublic';
@@ -16,6 +18,9 @@ export const CurrentUser = createParamDecorator(
   (_: unknown, context: ExecutionContext) =>
     context.switchToHttp().getRequest<AuthRequest>().user,
 );
+
+/** 운영자만 쓸 수 있게 한다. */
+export const AdminOnly = () => UseGuards(AdminGuard);
 
 export const ROLES = 'roles';
 

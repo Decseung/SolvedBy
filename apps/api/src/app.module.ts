@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { CandidatesModule } from './candidates/candidates.module.js';
 import { CompanyModule } from './company/company.module.js';
+import { CompanyVerificationModule } from './company-verification/company-verification.module.js';
 import { validateEnv } from './config/validate-env.js';
 import { MailModule } from './mail/mail.module.js';
 import { MyCardModule } from './my-card/my-card.module.js';
@@ -20,6 +21,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CandidatesModule,
     MyCardModule,
     CompanyModule,
+    CompanyVerificationModule,
     OffersModule,
     MailModule,
   ],

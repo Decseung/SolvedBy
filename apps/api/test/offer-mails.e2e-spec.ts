@@ -84,7 +84,21 @@ describe('오퍼 알림 메일', () => {
       data: {
         email: `company@${domain}`,
         role: 'COMPANY',
-        company: { create: { name: companyName, intro: '커피를 볶아요.' } },
+        company: {
+          create: {
+            name: companyName,
+            intro: '커피를 볶아요.',
+            verification: {
+              create: {
+                businessNumber: '0000000000',
+                officialName: companyName,
+                workEmail: `company@${domain}`,
+                isTaxChecked: true,
+                status: 'APPROVED',
+              },
+            },
+          },
+        },
         verifiedEmails: { create: { email: `company@${domain}` } },
       },
     });

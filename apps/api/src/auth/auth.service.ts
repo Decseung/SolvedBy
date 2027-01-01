@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { isUniqueViolation } from '../common/is-unique-violation.js';
+import { companyFields } from '../company/company-fields.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { UserRole } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,15 +23,8 @@ const publicUser = {
   id: true,
   email: true,
   role: true,
-  company: {
-    select: {
-      id: true,
-      name: true,
-      intro: true,
-      location: true,
-      website: true,
-    },
-  },
+  isAdmin: true,
+  company: { select: companyFields },
   verifiedEmails: { select: { email: true } },
 } satisfies Prisma.UserSelect;
 

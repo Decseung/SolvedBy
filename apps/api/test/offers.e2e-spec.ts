@@ -6,7 +6,10 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
-import type { UserRole } from '../src/generated/prisma/enums.js';
+import type {
+  UserRole,
+  VerificationStatus,
+} from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('오퍼', () => {
@@ -53,12 +56,30 @@ describe('오퍼', () => {
     name = '테스트 회사',
     isVerified = true,
     intro: string | null = '동네 가게를 돕는 서비스를 만들어요.',
+    status: VerificationStatus | null = 'APPROVED',
   ) {
     const user = await prisma.user.create({
       data: {
         ...account(isVerified),
         role: 'COMPANY',
-        company: { create: { name, intro } },
+        company: {
+          create: {
+            name,
+            intro,
+            website: 'https://example.com',
+            ...(status && {
+              verification: {
+                create: {
+                  businessNumber: '0000000000',
+                  officialName: name,
+                  workEmail: `hr@${domain}`,
+                  isTaxChecked: true,
+                  status,
+                },
+              },
+            }),
+          },
+        },
       },
     });
     return client(user.id, 'COMPANY');
@@ -98,7 +119,7 @@ describe('오퍼', () => {
   });
 
   it('지원자는 근무 조건과 회사 소개를 함께 본다', async () => {
-    const company = await newCompany();
+    const company = await newCompany('바다 커피');
     const { call, cardId } = await newCandidate();
     const { candidateId: _, ...content } = offerTo(cardId);
     const info = {
@@ -113,11 +134,39 @@ describe('오퍼', () => {
 
     const inbox = await call('get', '/offers/received').expect(200);
     expect(inbox.body.items[0]).toMatchObject(content);
-    expect(inbox.body.items[0].company).toEqual(info);
+    expect(inbox.body.items[0].company).toEqual({ ...info, isVerified: true });
     const answered = await call('put', `/offers/${sent.body.id}/response`, {
       accept: true,
     }).expect(200);
-    expect(answered.body.company).toEqual(info);
+    expect(answered.body.company).toEqual({ ...info, isVerified: true });
+  });
+
+  it.each([null, 'PENDING', 'REJECTED'] as const)(
+    '확인되지 않은 기업은 오퍼를 보낼 수 없다: %s',
+    async (status) => {
+      const company = await newCompany(
+        '회사',
+        true,
+        '소개를 적었어요.',
+        status,
+      );
+      const { cardId } = await newCandidate();
+      const res = await company('post', '/offers', offerTo(cardId));
+      expect(res.status).toBe(403);
+      expect(res.body.message).toContain('기업 확인');
+    },
+  );
+
+  it('확인이 풀린 기업의 오퍼에는 확인 표시가 사라진다', async () => {
+    const company = await newCompany('바다 커피');
+    const { call, cardId } = await newCandidate();
+    await company('post', '/offers', offerTo(cardId)).expect(201);
+    await company('put', '/me/company', {
+      name: '다른 회사',
+      intro: '바다 근처에서 커피를 볶아요.',
+    }).expect(200);
+    const { body } = await call('get', '/offers/received').expect(200);
+    expect(body.items[0].company.isVerified).toBe(false);
   });
 
   it('회사 소개를 적지 않은 기업은 오퍼를 보낼 수 없다', async () => {

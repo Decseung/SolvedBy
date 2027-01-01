@@ -21,6 +21,7 @@ export function CompanyForm({ user }: { user: SessionUser }) {
     location: user.company?.location ?? "",
     website: user.company?.website ?? "",
   });
+  const approved = user.company?.verification?.status === "APPROVED";
   const set = (patch: Partial<typeof values>) => {
     setSaved(false);
     setValues({ ...values, ...patch });
@@ -95,6 +96,11 @@ export function CompanyForm({ user }: { user: SessionUser }) {
           placeholder="example.com"
           required={false}
         />
+        {approved && (
+          <p className="text-base text-muted">
+            회사 이름이나 홈페이지를 바꾸면 기업 확인을 다시 받아야 해요.
+          </p>
+        )}
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button className={primaryButton}>

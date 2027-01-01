@@ -85,6 +85,8 @@ model User {
   /// 비밀번호 원문은 저장하지 않는다. 소셜 로그인만 쓰는 계정은 null
   passwordHash   String?
   role           UserRole
+  /// 기업 확인을 처리하는 운영자. API로는 바꿀 수 없고 npm run admin:grant로만 켠다
+  isAdmin        Boolean         @default(false)
   createdAt      DateTime        @default(now())
   company        Company?
   candidate      Candidate?
@@ -145,15 +147,46 @@ model OAuthAccount {
 }
 
 model Company {
-  id       String  @id @default(uuid()) @db.Uuid
-  userId   String  @unique @db.Uuid
-  name     String
+  id           String               @id @default(uuid()) @db.Uuid
+  userId       String               @unique @db.Uuid
+  name         String
   /// 무엇을 하는 회사인지. 적어야 오퍼를 보낼 수 있다
-  intro    String?
-  location String?
-  website  String?
-  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  offers   Offer[]
+  intro        String?
+  location     String?
+  website      String?
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offers       Offer[]
+  verification CompanyVerification?
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// 실제로 있는 회사이고 그 회사 사람인지 확인한 기록. APPROVED여야 오퍼를 보낼 수 있다.
+/// 대표자 이름과 개업일은 국세청에 물어볼 때만 쓰고 저장하지 않는다
+model CompanyVerification {
+  id             String             @id @default(uuid()) @db.Uuid
+  companyId      String             @unique @db.Uuid
+  /// 숫자 10자리. 한 회사에서 여러 명이 가입할 수 있어서 겹칠 수 있다
+  businessNumber String
+  /// 사업자등록증에 적힌 상호. 화면에 보이는 회사 이름과 다를 수 있다
+  officialName   String
+  /// 인증번호로 확인한 이메일
+  workEmail      String
+  /// 국세청 조회를 통과했는지. 인증키 없이 개발할 때만 false
+  isTaxChecked   Boolean
+  status         VerificationStatus @default(PENDING)
+  rejectReason   String?
+  /// 신청했거나, 회사 이름이나 홈페이지를 바꿔 다시 확인이 필요해진 시각
+  submittedAt    DateTime           @default(now())
+  reviewedAt     DateTime?
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status, submittedAt])
+  @@index([businessNumber])
 }
 
 model RefreshToken {

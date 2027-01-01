@@ -5,12 +5,14 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '../generated/prisma/client.js';
 import {
   MailStatus,
   OfferMailType,
   OfferStatus,
 } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { errorCode } from './error-code.js';
 import { MailSender } from './mail-sender.js';
 import { offerMail } from './offer-mail.template.js';
 
@@ -21,6 +23,11 @@ const MINUTE_MS = 60_000;
 const CLAIM_MS = 10 * MINUTE_MS;
 // 실패할 때마다 기다리는 시간. 다 쓰면 FAILED로 남긴다.
 const RETRY_MS = [1, 5, 30, 120].map((minutes) => minutes * MINUTE_MS);
+
+const owner = {
+  email: true,
+  verifiedEmails: { select: { email: true } },
+} satisfies Prisma.UserSelect;
 
 /** 오퍼와 함께 저장된 메일 중 보낼 때가 된 것을 보낸다. */
 @Injectable()
@@ -100,9 +107,15 @@ export class OfferMailsService
             status: true,
             expiresAt: true,
             company: {
-              select: { name: true, user: { select: { email: true } } },
+              select: { name: true, user: { select: owner } },
             },
-            candidate: { select: { displayName: true, contactEmail: true } },
+            candidate: {
+              select: {
+                displayName: true,
+                contactEmail: true,
+                user: { select: owner },
+              },
+            },
           },
         },
       },
@@ -114,11 +127,17 @@ export class OfferMailsService
     const to = forCompany
       ? offer.company.user.email
       : offer.candidate.contactEmail;
+    // 주인인지 확인하지 않은 주소로는 보내지 않는다. 남의 이메일을 적었을 수 있다.
+    const { verifiedEmails } = (forCompany ? offer.company : offer.candidate)
+      .user;
+    const isVerified = verifiedEmails.some(({ email }) => email === to);
     // 지원자가 이미 답했거나 기한이 지났으면 답해 달라는 메일은 필요 없다.
     const isNeeded =
       forCompany ||
       (offer.status === OfferStatus.PENDING && offer.expiresAt > now);
-    if (!to || !isNeeded) return this.save(id, { status: MailStatus.SKIPPED });
+    if (!to || !isVerified || !isNeeded) {
+      return this.save(id, { status: MailStatus.SKIPPED });
+    }
 
     try {
       await this.sender.send({
@@ -169,17 +188,4 @@ export class OfferMailsService
   ) {
     await this.prisma.offerMail.updateMany({ where: { id }, data });
   }
-}
-
-/** 오류의 글에는 메일 주소가 섞일 수 있어서 코드만 남긴다. */
-function errorCode(error: unknown) {
-  const { code, responseCode, syscall, errno } = (error ?? {}) as Record<
-    string,
-    unknown
-  >;
-  // syscall과 errno는 연결하다 실패했는지, 연결된 뒤 끊겼는지 알려준다.
-  const parts = [code, responseCode, syscall, errno].filter(
-    (part) => typeof part === 'string' || typeof part === 'number',
-  );
-  return parts.join(' ') || 'unknown';
 }

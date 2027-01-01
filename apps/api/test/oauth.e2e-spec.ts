@@ -221,7 +221,11 @@ describe('소셜 로그인', () => {
     expect(info.headers['cache-control']).toBe('no-store');
 
     const joined = await signup(waiting).expect(201);
-    expect(joined.body).toMatchObject({ email, role: 'CANDIDATE' });
+    expect(joined.body).toMatchObject({
+      email,
+      role: 'CANDIDATE',
+      verifiedEmails: [email], // 구글이 확인한 주소라 다시 묻지 않는다.
+    });
     expect(joined.text).not.toContain('passwordHash');
     expect(joined.headers['cache-control']).toBe('no-store');
     expect(rawCookies(joined)[0]).toMatch(/^oauth_pending=;.*Expires=Thu, 01/);
@@ -353,6 +357,7 @@ describe('소셜 로그인', () => {
       expect(info.body).toEqual({ provider, email: null });
       const { body } = await signup(waiting).expect(201);
       expect(body.email).toBeNull();
+      expect(body.verifiedEmails).toEqual([]);
     },
   );
 

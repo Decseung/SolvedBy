@@ -6,7 +6,7 @@ import { Byline } from "@/components/byline";
 import { clearCardDraft, readCardDraft } from "@/lib/card-draft";
 import { api, ApiError } from "@/lib/client-api";
 import { jobLabel } from "@/lib/job-role";
-import { RequireRole } from "@/lib/session";
+import { isVerifiedEmail, RequireRole, useSession } from "@/lib/session";
 import { BasicForm } from "./basic-form";
 import { CaseSection } from "./case-section";
 import {
@@ -43,6 +43,8 @@ function CardEditor() {
   const [draftSkipped, setDraftSkipped] = useState(false);
   const [startedPublished, setStartedPublished] = useState(false);
   const appliedDraft = useRef("");
+  // 로그인 이메일을 미리 채운다. 구글처럼 이미 확인된 주소면 인증할 것도 없다.
+  const loginEmail = useSession().user?.email ?? null;
 
   // 다른 화면에 다녀오면 다시 실행되므로, 그사이 랜딩에서 새로 쓴 초안도 여기서 받는다.
   useEffect(() => {
@@ -60,7 +62,7 @@ function CardEditor() {
       const { displayName, headline, problem, decision, result } = draft;
       if (!saved && (displayName || headline)) {
         setBasic((current) => ({
-          ...(current ?? basicValues(null)),
+          ...(current ?? basicValues(null, loginEmail)),
           ...(displayName && { displayName }),
           ...(headline && { headline }),
         }));
@@ -92,7 +94,7 @@ function CardEditor() {
         if (!controller.signal.aborted) setLoadError(errorMessage(error));
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, loginEmail]);
 
   if (card === undefined) {
     return loadError ? (
@@ -145,7 +147,7 @@ function CardEditor() {
           기본 정보
         </h2>
         <BasicForm
-          values={basic ?? basicValues(card)}
+          values={basic ?? basicValues(card, loginEmail)}
           main={basicFirst}
           onChange={setBasic}
           onSaved={(saved) => {
@@ -205,6 +207,7 @@ function Publication({
 }) {
   const id = useId();
   const { busy, error, run } = useAction();
+  const { user } = useSession();
   const published = card?.isPublished ?? false;
   // 공개 중에는 기업에 실제로 보이는 내용을, 그 전에는 쓰고 있는 내용을 보여준다.
   const shown = (!published && draft) || basicValues(card);
@@ -212,7 +215,9 @@ function Publication({
     ? "기본 정보와 경험을 저장하면 공개할 수 있어요."
     : !published && card.cases.length === 0
       ? "경험을 하나 이상 저장해야 공개할 수 있어요."
-      : "";
+      : !published && !isVerifiedEmail(user, card.contactEmail)
+        ? "기본 정보에서 이메일을 인증하면 공개할 수 있어요."
+        : "";
 
   const toggle = () =>
     run(async () => {

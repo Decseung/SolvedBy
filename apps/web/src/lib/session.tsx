@@ -19,7 +19,13 @@ export interface SessionUser {
   email: string | null;
   role: "CANDIDATE" | "COMPANY";
   company: { id: string; name: string } | null;
+  /** 인증번호나 소셜 로그인으로 본인 것임을 확인한 이메일 */
+  verifiedEmails: string[];
 }
+
+/** 서버처럼 대소문자와 앞뒤 공백을 무시하고 비교한다. */
+export const isVerifiedEmail = (user: SessionUser | null, email: string) =>
+  Boolean(user?.verifiedEmails.includes(email.trim().toLowerCase()));
 
 type Status = "loading" | "guest" | "user" | "error";
 

@@ -78,20 +78,21 @@ describe('오퍼 알림 메일', () => {
   /** 기업이 지원자에게 오퍼를 보낸 상태를 만든다. */
   async function newOffer({
     companyName = '바다 커피',
-    companyEmail = `company@${domain}` as string | null,
     position = '매장 운영 담당',
   } = {}) {
     const company = await prisma.user.create({
       data: {
-        email: companyEmail,
+        email: `company@${domain}`,
         role: 'COMPANY',
         company: { create: { name: companyName } },
+        verifiedEmails: { create: { email: `company@${domain}` } },
       },
     });
     const candidate = await prisma.user.create({
       data: {
         email: `login@${domain}`,
         role: 'CANDIDATE',
+        verifiedEmails: { create: { email: `contact@${domain}` } },
         candidate: {
           create: {
             displayName: '하늘',
@@ -181,14 +182,17 @@ describe('오퍼 알림 메일', () => {
     expect(sent[1].text + sent[1].html).not.toContain('contact@');
   });
 
-  it('이메일이 없는 기업은 건너뛴다', async () => {
-    const { answer, mail } = await newOffer({
-      companyEmail: null,
-      companyName: `회사 ${domain}`,
+  it('인증되지 않은 주소로는 보내지 않는다', async () => {
+    const { answer, mail } = await newOffer();
+    await prisma.verifiedEmail.deleteMany({
+      where: { email: { endsWith: domain } },
     });
+    await sendAll();
+    expect((await mail('RECEIVED')).status).toBe('SKIPPED');
     await answer(true).expect(200);
     await sendAll();
     expect((await mail('ANSWERED')).status).toBe('SKIPPED');
+    expect(sent).toHaveLength(0);
   });
 
   it('실패하면 기다렸다가 다시 보낸다', async () => {

@@ -40,14 +40,22 @@ describe('오퍼', () => {
         .set('Cookie', `access_token=${token}`)
         .send(body);
   }
-  const account = () => ({
-    email: `${randomUUID()}@${domain}`,
-    passwordHash: 'x',
-  });
+  const account = (isVerified = true) => {
+    const email = `${randomUUID()}@${domain}`;
+    return {
+      email,
+      passwordHash: 'x',
+      ...(isVerified && { verifiedEmails: { create: { email } } }),
+    };
+  };
 
-  async function newCompany(name = '테스트 회사') {
+  async function newCompany(name = '테스트 회사', isVerified = true) {
     const user = await prisma.user.create({
-      data: { ...account(), role: 'COMPANY', company: { create: { name } } },
+      data: {
+        ...account(isVerified),
+        role: 'COMPANY',
+        company: { create: { name } },
+      },
     });
     return client(user.id, 'COMPANY');
   }
@@ -78,6 +86,12 @@ describe('오퍼', () => {
     candidateId,
     position: '고객지원 담당자',
     message: '해본 일을 보고 연락드립니다.',
+  });
+
+  it('이메일을 인증하지 않은 기업은 오퍼를 보낼 수 없다', async () => {
+    const company = await newCompany('미인증 회사', false);
+    const { cardId } = await newCandidate();
+    await company('post', '/offers', offerTo(cardId)).expect(403);
   });
 
   it('기업만 보낼 수 있고, 지원자만 받은 오퍼를 볼 수 있다', async () => {

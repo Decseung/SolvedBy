@@ -17,13 +17,17 @@ export interface BasicValues {
   contactEmail: string;
 }
 
-export const basicValues = (card: MyCard | null): BasicValues => ({
+export const basicValues = (
+  card: MyCard | null,
+  /** 카드가 없을 때 미리 채울 이메일 */
+  email: string | null = null,
+): BasicValues => ({
   displayName: card?.displayName ?? "",
   jobRole: card?.jobRole ?? "",
   jobDetail: card?.jobDetail ?? "",
   headline: card?.headline ?? "",
   skills: card?.skills.join(", ") ?? "",
-  contactEmail: card?.contactEmail ?? "",
+  contactEmail: card?.contactEmail ?? email ?? "",
 });
 
 export const EMPTY_CASE = {

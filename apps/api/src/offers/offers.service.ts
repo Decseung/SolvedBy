@@ -43,6 +43,16 @@ export class OffersService {
 
   async send(userId: string, { candidateId, position, message }: SendOfferDto) {
     const companyId = await this.companyIdOf(userId);
+    // 지원자의 답을 메일로 알려야 하므로 로그인 이메일이 본인 것인지 먼저 확인한다.
+    const { email, verifiedEmails } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { email: true, verifiedEmails: { select: { email: true } } },
+    });
+    if (!verifiedEmails.some((verified) => verified.email === email)) {
+      throw new ForbiddenException(
+        '이메일을 인증해야 오퍼를 보낼 수 있습니다.',
+      );
+    }
     const candidate = await this.prisma.candidate.findFirst({
       where: { id: candidateId, isPublished: true },
       select: { id: true },

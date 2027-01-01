@@ -7,6 +7,7 @@ const ROLES = [
   { value: "COMPANY", label: "기업", text: "오퍼를 보내요" },
 ] as const;
 
+export const titleClass = "display text-[28px] lg:text-[38px]";
 export const inputClass =
   "mt-1.5 h-[54px] w-full rounded-xl bg-face px-4 focus-visible:bg-white focus-visible:outline-offset-0";
 export const submitClass =

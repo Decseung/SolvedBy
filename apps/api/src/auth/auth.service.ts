@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
@@ -15,6 +15,7 @@ import type { AccessPayload, AuthUser, SessionTokens } from './auth.types.js';
 import { AccountTypeDto } from './dto/account-type.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { SignupDto } from './dto/signup.dto.js';
+import { hashToken } from './hash-token.js';
 import type { SocialAccount } from './oauth/oauth.types.js';
 
 const publicUser = {
@@ -32,9 +33,6 @@ const toPublicUser = ({
   ...user,
   verifiedEmails: verifiedEmails.map(({ email }) => email),
 });
-
-const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
 
 const accountType = ({ role, companyName }: AccountTypeDto) => ({
   role,
@@ -162,6 +160,8 @@ export class AuthService {
     }
 
     const next = await this.prisma.$transaction(async (tx) => {
+      // 비밀번호 재설정이 모든 로그인을 끊는 중이면 기다린다. 아니면 지금 만드는 토큰이 살아남는다.
+      await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${saved.userId}::uuid FOR KEY SHARE`;
       // 동시에 들어와도 DB에서 한 요청만 count 1을 받는다.
       const { count } = await tx.refreshToken.updateMany({
         where: { id: saved.id, revokedAt: null },

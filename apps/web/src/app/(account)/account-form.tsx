@@ -12,6 +12,7 @@ import {
   linkClass,
   RoleField,
   submitClass,
+  titleClass,
   withNext,
 } from "./fields";
 import { SocialButtons, takeReturning } from "./social";
@@ -117,7 +118,7 @@ export function Fields({
 
   return (
     <>
-      <h1 className="display text-[28px] lg:text-[38px]">{text.title}</h1>
+      <h1 className={titleClass}>{text.title}</h1>
       {user || checking ? (
         <p role="status" className="mt-6 text-muted">
           이동하는 중…
@@ -224,6 +225,14 @@ export function Fields({
               <button disabled={sending} className={submitClass}>
                 {sending ? text.sending : text.submit}
               </button>
+              {!signup && (
+                <Link
+                  href="/forgot-password"
+                  className={`-my-2 justify-self-center ${linkClass}`}
+                >
+                  비밀번호를 잊었어요
+                </Link>
+              )}
             </form>
           </details>
           <p className="mt-3 text-center text-base text-muted lg:mt-5">

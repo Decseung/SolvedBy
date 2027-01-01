@@ -45,6 +45,7 @@ describe('회원가입과 로그인', () => {
     password,
     role: 'CANDIDATE',
     isOver14: true,
+    agreesToTerms: true,
   };
 
   it('가입하면 바로 로그인되고, 비밀번호는 해시로만 저장된다', async () => {
@@ -79,6 +80,7 @@ describe('회원가입과 로그인', () => {
       password,
       role: 'COMPANY',
       isOver14: true,
+      agreesToTerms: true,
     };
     await post('/auth/signup', company).expect(400);
     await post('/auth/signup', { ...company, companyName: '  ' }).expect(400);
@@ -198,6 +200,22 @@ describe('회원가입과 로그인', () => {
     expect(await prisma.user.count({ where: { email: candidate.email } })).toBe(
       0,
     );
+  });
+
+  it('이용약관에 동의해야 가입되고, 동의한 시각을 남긴다', async () => {
+    const { agreesToTerms: _, ...undecided } = candidate;
+    for (const body of [undecided, { ...candidate, agreesToTerms: false }]) {
+      const res = await post('/auth/signup', body).expect(400);
+      expect(res.body.message).toContain(
+        '이용약관에 동의해야 가입할 수 있습니다.',
+      );
+    }
+    const before = Date.now();
+    await post('/auth/signup', candidate).expect(201);
+    const { termsAgreedAt } = await prisma.user.findUniqueOrThrow({
+      where: { email: candidate.email },
+    });
+    expect(termsAgreedAt!.getTime()).toBeGreaterThanOrEqual(before);
   });
 
   it('지난 로그인 기록과 인증 기록만 지운다', async () => {

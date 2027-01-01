@@ -7,9 +7,10 @@ import { api, ApiError } from "@/lib/client-api";
 import { type SessionUser, useSession } from "@/lib/session";
 import { destination, safeNext } from "../../destination";
 import {
-  AgeField,
   CompanyField,
+  ConsentField,
   linkClass,
+  NO_CONSENT,
   RoleField,
   submitClass,
   titleClass as title,
@@ -51,7 +52,7 @@ export function SocialSignup() {
   const [attempt, setAttempt] = useState(0);
   const [role, setRole] = useState<SessionUser["role"] | null>(null);
   const [companyName, setCompanyName] = useState("");
-  const [isOver14, setIsOver14] = useState(false);
+  const [consent, setConsent] = useState(NO_CONSENT);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState(false);
@@ -86,7 +87,11 @@ export function SocialSignup() {
       setUser(
         await api<SessionUser>("/auth/oauth/signup", {
           method: "POST",
-          body: { role, isOver14, ...(role === "COMPANY" && { companyName }) },
+          body: {
+            role,
+            ...consent,
+            ...(role === "COMPANY" && { companyName }),
+          },
         }),
       );
     } catch (cause) {
@@ -171,7 +176,7 @@ export function SocialSignup() {
         {role === "COMPANY" && (
           <CompanyField value={companyName} onChange={setCompanyName} />
         )}
-        <AgeField checked={isOver14} onChange={setIsOver14} />
+        <ConsentField value={consent} onChange={setConsent} />
         {error && (
           <p role="alert" className="text-base font-medium text-danger">
             {error}

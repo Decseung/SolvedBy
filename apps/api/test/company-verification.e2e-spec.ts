@@ -320,6 +320,7 @@ describe('기업 확인', () => {
         password: 'long-password-1',
         role: 'CANDIDATE',
         isOver14: true,
+        agreesToTerms: true,
         isAdmin: true,
       })
       .expect(400);

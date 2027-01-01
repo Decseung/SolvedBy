@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -122,6 +123,11 @@ function LoginInfo({ user }: { user: SessionUser }) {
           {busy ? "나가는 중…" : "로그아웃"}
         </button>
       </div>
+      {user.isAdmin && (
+        <Link href="/admin/companies" className={`${secondaryButton} mt-4`}>
+          기업 확인 처리하기
+        </Link>
+      )}
       {error && (
         <div className="mt-3">
           <ErrorText>{`로그아웃하지 못했어요. ${error}`}</ErrorText>

@@ -238,5 +238,34 @@ const company = await prisma.user.upsert({
   },
 });
 await verify(company.id, 'sample-company@example.com');
+const sampleVerification = {
+  businessNumber: '0000000000',
+  officialName: '샘플 회사',
+  workEmail: 'sample-company@example.com',
+  isTaxChecked: false,
+  status: 'APPROVED' as const,
+};
+await prisma.company.update({
+  where: { userId: company.id },
+  data: {
+    verification: {
+      upsert: { update: sampleVerification, create: sampleVerification },
+    },
+  },
+});
+
+const admin = await prisma.user.upsert({
+  where: { email: 'sample-admin@example.com' },
+  update: { isAdmin: true },
+  create: {
+    email: 'sample-admin@example.com',
+    passwordHash,
+    role: 'CANDIDATE',
+    isAdmin: true,
+  },
+});
+await verify(admin.id, 'sample-admin@example.com');
 await prisma.$disconnect();
-console.log(`샘플 지원자 ${samples.length}명과 샘플 기업 준비 완료`);
+console.log(
+  `샘플 지원자 ${samples.length}명, 샘플 기업, 샘플 운영자 준비 완료`,
+);

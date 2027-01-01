@@ -4,7 +4,7 @@ import type { CompanyInfo } from "@/lib/session";
 export function CompanyAbout({
   company,
 }: {
-  company: Omit<CompanyInfo, "id">;
+  company: Pick<CompanyInfo, "intro" | "location" | "website">;
 }) {
   const { intro, location, website } = company;
   if (!intro) return null;

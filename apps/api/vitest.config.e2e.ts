@@ -15,7 +15,7 @@ export default defineConfig({
     root: './',
     include: ['**/*.e2e-spec.ts'],
     globalSetup: './test/global-setup.ts',
-    // SMTP_URL을 비워서 테스트 중에는 메일이 저절로 나가지 않게 한다.
-    env: { DATABASE_URL: url.toString(), SMTP_URL: '' },
+    // 비워서 테스트 중에는 메일이 저절로 나가거나 진짜 국세청에 묻지 않게 한다.
+    env: { DATABASE_URL: url.toString(), SMTP_URL: '', NTS_API_KEY: '' },
   },
 });

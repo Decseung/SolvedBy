@@ -96,8 +96,11 @@ async function toError(res: Response) {
 }
 
 function toMessage(status: number, message: unknown) {
-  // 직접 쓴 안내는 한글이다. 검증 오류는 영어이거나 배열이라서 그대로 보여주지 않는다.
-  if (typeof message === "string" && /[가-힣]/.test(message)) return message;
+  // 직접 쓴 안내는 한글이다. 검증 오류는 배열로 오고, 영어로 된 것은 보여주지 않는다.
+  const korean = [message]
+    .flat()
+    .find((text) => typeof text === "string" && /[가-힣]/.test(text));
+  if (korean) return korean as string;
   if (status === 429)
     return "요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.";
   if (status >= 500)

@@ -51,13 +51,14 @@ function write(offer: OfferMailData, now: Date) {
         subject: `${candidateName}님이 오퍼를 거절했어요`,
         body: '다른 카드도 둘러보세요.',
         button: '보낸 오퍼 보기',
+        path: '/offers?group=closed',
       };
 }
 
 /** 메일 제목과 내용. 이름과 포지션은 사용자가 쓴 글이라 HTML에서는 반드시 바꿔 넣는다. */
 export function offerMail(offer: OfferMailData, webOrigin: string, now: Date) {
-  const { subject, body, button } = write(offer, now);
-  const url = new URL('/offers', webOrigin).toString();
+  const { subject, body, button, path = '/offers' } = write(offer, now);
+  const url = new URL(path, webOrigin).toString();
   const html = mailLayout(
     subject,
     `<p style="margin:16px 0 0;font-size:17px;line-height:1.6;font-weight:600">${escapeHtml(offer.position)}</p>

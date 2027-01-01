@@ -5,8 +5,10 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Byline } from "@/components/byline";
 import { CompanyAbout } from "@/components/company-about";
+import { ContactLink } from "@/components/contact-link";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
+import { type JobRole, jobLabel } from "@/lib/job-role";
 import { type OfferTerms, termList } from "@/lib/offer-terms";
 import type { CompanyInfo } from "@/lib/session";
 import { type OfferReport, ReportOffer } from "./report-offer";
@@ -18,6 +20,7 @@ interface Offer extends OfferTerms {
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED";
   createdAt: string;
   expiresAt: string;
+  respondedAt: string | null;
 }
 
 export interface ReceivedOffer extends Offer {
@@ -30,7 +33,14 @@ export interface ReceivedOffer extends Offer {
 }
 
 export interface SentOffer extends Offer {
-  candidate: { id: string; displayName: string; headline: string };
+  candidate: {
+    id: string;
+    displayName: string;
+    jobRole: JobRole;
+    jobDetail: string | null;
+    headline: string;
+    isPublished: boolean;
+  };
   contactEmail: string | null;
 }
 
@@ -310,21 +320,40 @@ export function SentOfferItem({
   const { candidate, contactEmail } = offer;
   return (
     <article className={`${panel} bg-face`}>
-      <div className="flex items-center justify-between gap-4">
-        <Byline
-          name={candidate.displayName}
-          className="min-w-0 font-semibold"
-        />
+      <div className="flex items-start justify-between gap-4">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-3">
+          <Byline name={candidate.displayName} className="font-semibold" />
+          <span className="text-base text-muted">
+            {jobLabel(candidate.jobRole, candidate.jobDetail)}
+          </span>
+        </p>
         <Badge offer={offer} now={now} />
       </div>
       <h2 className="mt-1 text-2xl leading-snug font-bold tracking-[-0.035em]">
-        <Link
-          href={`/candidates/${candidate.id}`}
-          className="inline-block min-h-11 rounded-lg py-1.5 hover:text-brand hover:underline"
-        >
-          {candidate.headline}
-        </Link>
+        {candidate.isPublished ? (
+          <Link
+            href={`/candidates/${candidate.id}`}
+            className="inline-block min-h-11 rounded-lg py-1.5 hover:text-brand hover:underline"
+          >
+            {candidate.headline}
+          </Link>
+        ) : (
+          <span className="inline-block py-1.5">{candidate.headline}</span>
+        )}
       </h2>
+      {!candidate.isPublished && (
+        <p className="text-base text-muted">지금은 비공개인 카드예요.</p>
+      )}
+      {contactEmail && (
+        <div className="mt-3 rounded-2xl bg-peach px-4 py-3">
+          <p className="text-base">
+            {offer.respondedAt
+              ? `${formatDay(offer.respondedAt)}에 연락처를 열어 줬어요`
+              : "연락처를 열어 줬어요"}
+          </p>
+          <ContactLink email={contactEmail} />
+        </div>
+      )}
       <p className="mt-3 font-semibold">{offer.position}</p>
       <p className="text-base text-muted">
         {termList(offer)
@@ -335,23 +364,7 @@ export function SentOfferItem({
       <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 보냄
       </p>
-      {offer.status === "ACCEPTED" ? (
-        <div className="mt-5 rounded-2xl bg-peach px-4 py-3.5">
-          <p className="flex items-center gap-2.5 font-semibold">
-            <Tick />
-            지원자가 수락했어요.
-          </p>
-          {contactEmail && (
-            <a
-              href={`mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}`}
-              aria-label={`${contactEmail}로 메일 쓰기`}
-              className="inline-flex min-h-11 items-center rounded-lg text-[17px] font-bold tracking-[-0.03em] break-all sm:text-xl underline decoration-2 underline-offset-4 hover:text-brand-deep"
-            >
-              {contactEmail}
-            </a>
-          )}
-        </div>
-      ) : (
+      {offer.status !== "ACCEPTED" && (
         <p className="mt-5 font-semibold">
           {offer.status === "PENDING" &&
             `답을 기다리는 중이에요. 기한은 ${formatDay(offer.expiresAt)}까지예요.`}

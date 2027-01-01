@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { type CardOffer, useCardStates } from "@/app/candidates/card-states";
 import { CompanyForm } from "@/components/company-form";
+import { ContactLink } from "@/components/contact-link";
 import { EmailVerification } from "@/components/email-verification";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
@@ -25,8 +27,9 @@ const field =
 
 export function OfferBox({ candidateId }: { candidateId: string }) {
   const { status, user, reload } = useSession();
+  const { find, isLoading } = useCardStates();
 
-  if (status === "loading") {
+  if (status === "loading" || isLoading) {
     return <div className="h-[204px] rounded-[28px] bg-face" />;
   }
   if (status === "error") {
@@ -64,6 +67,8 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
     );
   }
   if (user.role !== "COMPANY") return null;
+  const offer = find(candidateId)?.offer;
+  if (offer) return <SentOffer offer={offer} />;
   if (!user.email || !isVerifiedEmail(user, user.email)) {
     return <VerifyFirst key={user.id} loginEmail={user.email} />;
   }
@@ -109,6 +114,50 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
   // 다른 카드나 다른 계정에 입력과 결과가 남지 않게 한다.
   return (
     <OfferForm key={`${user.id}:${candidateId}`} candidateId={candidateId} />
+  );
+}
+
+const SENT = {
+  ACCEPTED: { title: "연락처를 열어 줬어요", text: "", group: "" },
+  PENDING: {
+    title: "답을 기다리고 있어요",
+    text: "지원자가 수락하면 연락처가 여기에 나와요.",
+    group: "?group=waiting",
+  },
+  DECLINED: {
+    title: "지원자가 거절했어요",
+    text: "한 사람에게는 한 번만 보낼 수 있어요.",
+    group: "?group=closed",
+  },
+  EXPIRED: {
+    title: "답 없이 기한이 지났어요",
+    text: "한 사람에게는 한 번만 보낼 수 있어요.",
+    group: "?group=closed",
+  },
+};
+
+/** 이미 오퍼를 보낸 카드에서는 폼 대신 결과를 보여준다. */
+function SentOffer({ offer }: { offer: CardOffer }) {
+  const { title, text, group } = SENT[offer.status];
+  const accepted = offer.status === "ACCEPTED";
+  return (
+    <section
+      aria-labelledby="offer-title"
+      className={`${box} ${accepted ? "bg-peach" : "bg-face"}`}
+    >
+      {accepted && <Tick className="mb-5 size-11" />}
+      <h2 id="offer-title" className={heading}>
+        {title}
+      </h2>
+      {offer.contactEmail && <ContactLink email={offer.contactEmail} />}
+      {text && <p className="mt-2 text-base text-muted">{text}</p>}
+      <Link
+        href={`/offers${group}`}
+        className={`button mt-5 ${accepted ? "bg-white hover:bg-peach-soft" : "bg-face-deep hover:bg-line"}`}
+      >
+        보낸 오퍼 보기
+      </Link>
+    </section>
   );
 }
 
@@ -410,7 +459,7 @@ function Done({ sent }: { sent: boolean }) {
           : "한 사람에게는 한 번만 보낼 수 있어요."}
       </p>
       <Link
-        href="/offers"
+        href="/offers?group=waiting"
         className={`button mt-6 ${sent ? "bg-white hover:bg-peach-soft" : "bg-face-deep hover:bg-line"}`}
       >
         보낸 오퍼 보기

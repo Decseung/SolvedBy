@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Byline } from "@/components/byline";
 import { getCandidates } from "@/lib/api";
-import { isJobDetail, isJobRole, jobLabel, type JobRole } from "@/lib/job-role";
+import { isJobDetail, isJobRole, type JobRole } from "@/lib/job-role";
+import { CardGrid, grid } from "./card-grid";
 import { RolePicker } from "./role-picker";
+import { SavedCardsLink } from "./save-button";
 
 export const metadata: Metadata = { title: "이런 일을 해봤어요" };
 
@@ -102,8 +103,6 @@ async function Browse({
   );
 }
 
-const grid = "grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3";
-
 async function Results({ filter }: { filter: Filter }) {
   const { jobRole, skill, page } = filter;
   const { items, total } = await getCandidates({
@@ -155,32 +154,9 @@ async function Results({ filter }: { filter: Filter }) {
             조건 지우기
           </Link>
         )}
+        <SavedCardsLink />
       </p>
-      <ul className={grid}>
-        {items.map((card) => (
-          <li key={card.id}>
-            <Link
-              href={`/candidates/${card.id}`}
-              className="flex h-full flex-col rounded-3xl bg-face p-6 transition-[background-color,box-shadow,translate] duration-300 ease-out hover:bg-white hover:shadow-lift motion-safe:hover:-translate-y-1 md:min-h-[248px] md:p-8"
-            >
-              <h2 className="text-[23px] leading-[1.36] font-bold tracking-[-0.04em] md:text-[26px]">
-                {card.headline}
-              </h2>
-              {card.result && (
-                <p className="mt-2.5 line-clamp-2 text-base text-muted">
-                  {card.result}
-                </p>
-              )}
-              <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-7 text-base">
-                <Byline name={card.displayName} className="font-[650]" />
-                <span className="text-muted">
-                  {jobLabel(card.jobRole, card.jobDetail)}
-                </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <CardGrid items={items} />
       {total > PAGE_SIZE && (
         <nav
           aria-label="페이지"

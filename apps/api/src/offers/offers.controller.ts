@@ -12,6 +12,7 @@ import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { PageDto } from '../common/page.dto.js';
 import { UserRole } from '../generated/prisma/enums.js';
+import { FindSentOffersDto } from './dto/find-sent-offers.dto.js';
 import { RespondOfferDto } from './dto/respond-offer.dto.js';
 import { SendOfferDto } from './dto/send-offer.dto.js';
 import { OffersService } from './offers.service.js';
@@ -28,8 +29,8 @@ export class OffersController {
 
   @Roles(UserRole.COMPANY)
   @Get('sent')
-  findSent(@CurrentUser() user: AuthUser, @Query() page: PageDto) {
-    return this.offers.findSent(user.id, page);
+  findSent(@CurrentUser() user: AuthUser, @Query() query: FindSentOffersDto) {
+    return this.offers.findSent(user.id, query);
   }
 
   @Roles(UserRole.CANDIDATE)

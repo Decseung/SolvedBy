@@ -20,6 +20,7 @@ import {
 } from "@/app/me/card/form";
 import {
   type Chat,
+  type ChatDetail,
   formatDay,
   formatTime,
   tellUnreadChanged,
@@ -28,6 +29,7 @@ import { api, ApiError } from "@/lib/client-api";
 import type { ChatMessage } from "@/lib/realtime";
 import { type SessionUser, useSession } from "@/lib/session";
 import { useLive } from "../chats-frame";
+import { CoffeeChatForm, CoffeeChatPanel } from "./coffee-chat";
 
 type Role = SessionUser["role"];
 interface Page {
@@ -58,7 +60,8 @@ function merge(current: ChatMessage[], added: ChatMessage[]) {
 
 function Room({ id, role }: { id: string; role: Role }) {
   const { subscribe, isOffline } = useLive();
-  const [chat, setChat] = useState<Chat>();
+  const [chat, setChat] = useState<ChatDetail>();
+  const [isAsking, setIsAsking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -85,7 +88,7 @@ function Room({ id, role }: { id: string; role: Role }) {
         try {
           const first = last.current === 0;
           const [nextChat, page] = await Promise.all([
-            api<Chat>(`/chats/${id}`, { signal }),
+            api<ChatDetail>(`/chats/${id}`, { signal }),
             api<Page>(
               `/chats/${id}/messages${first ? "" : `?after=${last.current}`}`,
               { signal },
@@ -256,6 +259,13 @@ function Room({ id, role }: { id: string; role: Role }) {
     );
   }
 
+  const onCoffeeChat = (next: ChatDetail) => {
+    setChat(next);
+    setIsAsking(false);
+    // 요청하거나 답한 것도 메시지로 남는다.
+    void sync();
+  };
+
   const lastMine = messages.findLast(({ sender }) => sender === role);
   return (
     <section
@@ -270,6 +280,14 @@ function Room({ id, role }: { id: string; role: Role }) {
         >
           연결이 끊겼어요. 다시 연결하는 중…
         </p>
+      )}
+      {chat.coffeeChat && (
+        <CoffeeChatPanel
+          key={`${chat.coffeeChat.id}-${chat.coffeeChat.status}`}
+          chatId={id}
+          coffeeChat={chat.coffeeChat}
+          onDone={onCoffeeChat}
+        />
       )}
       {/* 거꾸로 쌓는 상자는 맨 아래에서 시작하고, 위에 지난 대화를 더해도 보던 자리가 움직이지 않는다. */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
@@ -348,10 +366,25 @@ function Room({ id, role }: { id: string; role: Role }) {
       {chat.blocked ? (
         <Blocked chat={chat} role={role} onChanged={setChat} />
       ) : (
-        <Composer
-          name={chat.name}
-          onSend={(text) => deliver({ clientId: crypto.randomUUID(), text })}
-        />
+        <>
+          {isAsking && !chat.coffeeChat && (
+            <CoffeeChatForm
+              chatId={id}
+              until={chat.coffeeChatUntil}
+              onDone={onCoffeeChat}
+              onCancel={() => setIsAsking(false)}
+            />
+          )}
+          {/* 요청을 쓰는 동안에는 숨기기만 해서 쓰던 메시지를 지우지 않는다. */}
+          <Composer
+            isHidden={isAsking && !chat.coffeeChat}
+            name={chat.name}
+            onSend={(text) => deliver({ clientId: crypto.randomUUID(), text })}
+            onAskCoffeeChat={
+              chat.coffeeChat || isAsking ? undefined : () => setIsAsking(true)
+            }
+          />
+        </>
       )}
     </section>
   );
@@ -397,7 +430,7 @@ function Bubble({
   );
 }
 
-function Intro({ chat, role }: { chat: Chat; role: Role }) {
+function Intro({ chat, role }: { chat: ChatDetail; role: Role }) {
   if (role === "COMPANY") return null;
   return (
     <div className="mx-auto max-w-[460px] rounded-2xl bg-face px-4 py-3.5 text-base">
@@ -422,9 +455,9 @@ function RoomHeader({
   role,
   onChanged,
 }: {
-  chat: Chat;
+  chat: ChatDetail;
   role: Role;
-  onChanged: (chat: Chat) => void;
+  onChanged: (chat: ChatDetail) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const { busy, error, run } = useAction();
@@ -477,7 +510,7 @@ function RoomHeader({
         <div className="px-2 pt-1 pb-2">
           <p>
             대화를 끝낼까요? 둘 다 메시지를 보낼 수 없고, 나만 다시 열 수
-            있어요.
+            있어요.{chat.coffeeChat && " 커피챗도 취소돼요."}
           </p>
           <div className="mt-2 flex gap-2">
             <button
@@ -510,7 +543,7 @@ function RoomHeader({
 }
 
 const setClosed = (id: string, isClosed: boolean) =>
-  api<Chat>(`/chats/${id}/closed`, { method: "PUT", body: { isClosed } });
+  api<ChatDetail>(`/chats/${id}/closed`, { method: "PUT", body: { isClosed } });
 
 const REASONS: Record<NonNullable<Chat["blocked"]>, string> = {
   CLOSED_BY_ME: "내가 끝낸 대화예요.",
@@ -527,9 +560,9 @@ function Blocked({
   role,
   onChanged,
 }: {
-  chat: Chat;
+  chat: ChatDetail;
   role: Role;
-  onChanged: (chat: Chat) => void;
+  onChanged: (chat: ChatDetail) => void;
 }) {
   const { busy, error, run } = useAction();
   const { blocked } = chat;
@@ -559,11 +592,16 @@ function Blocked({
 }
 
 function Composer({
+  isHidden,
   name,
   onSend,
+  onAskCoffeeChat,
 }: {
+  isHidden: boolean;
   name: string;
   onSend: (text: string) => void;
+  /** 이미 진행 중인 커피챗이 있으면 없다 */
+  onAskCoffeeChat?: () => void;
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -581,8 +619,27 @@ function Composer({
         event.preventDefault();
         submit();
       }}
-      className="flex items-end gap-2 border-t border-line px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6"
+      className={`${isHidden ? "hidden" : "flex"} items-end gap-2 border-t border-line px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6`}
     >
+      {onAskCoffeeChat && (
+        <button
+          type="button"
+          aria-label="커피챗 요청"
+          onClick={onAskCoffeeChat}
+          className={`${secondaryButton} shrink-0 gap-2 px-3.5`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="size-6 fill-none stroke-current stroke-2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3v2.5M12.5 3v2.5" />
+          </svg>
+          <span className="max-sm:hidden">커피챗</span>
+        </button>
+      )}
       <textarea
         ref={ref}
         rows={1}

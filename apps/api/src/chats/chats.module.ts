@@ -4,10 +4,11 @@ import { RealtimeModule } from '../realtime/realtime.module.js';
 import { ChatMailsService } from './chat-mails.service.js';
 import { ChatsController } from './chats.controller.js';
 import { ChatsService } from './chats.service.js';
+import { CoffeeChatsService } from './coffee-chats.service.js';
 
 @Module({
   imports: [MailModule, RealtimeModule],
   controllers: [ChatsController],
-  providers: [ChatsService, ChatMailsService],
+  providers: [ChatsService, CoffeeChatsService, ChatMailsService],
 })
 export class ChatsModule {}

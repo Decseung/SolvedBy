@@ -340,6 +340,7 @@ model Offer {
   /// 대화를 끝낸 쪽. 끝낸 쪽만 다시 열 수 있다
   chatClosedBy          UserRole?
   messages              ChatMessage[]
+  coffeeChats           CoffeeChat[]
   /// 운영자가 내린 시각과 이유. status는 그대로 두어서 풀면 내리기 전으로 돌아간다
   removedAt             DateTime?
   removedReason         String?
@@ -369,6 +370,38 @@ model ChatMessage {
 
   @@id([offerId, number])
   @@unique([offerId, clientId])
+}
+
+enum CoffeeChatMode {
+  ONLINE
+  IN_PERSON
+}
+
+enum CoffeeChatStatus {
+  /// 상대가 시간을 고르기를 기다린다
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELED
+}
+
+/// 대화하다가 잡는 가벼운 만남. 한 대화에서 진행 중인 것은 하나뿐이다
+model CoffeeChat {
+  id        String           @id @default(uuid()) @db.Uuid
+  offerId   String           @db.Uuid
+  requester UserRole
+  mode      CoffeeChatMode
+  /// 만나서 할 때의 장소
+  place     String?
+  /// 요청한 사람이 가능한 시간들
+  slots     DateTime[]
+  status    CoffeeChatStatus @default(PENDING)
+  /// 상대가 고른 시간
+  pickedAt  DateTime?
+  createdAt DateTime         @default(now())
+  offer     Offer            @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, createdAt])
 }
 
 enum ReportReason {

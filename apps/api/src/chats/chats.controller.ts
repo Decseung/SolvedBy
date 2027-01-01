@@ -20,11 +20,19 @@ import {
   SendMessageDto,
 } from './chat.dto.js';
 import { ChatsService } from './chats.service.js';
+import {
+  AnswerCoffeeChatDto,
+  RequestCoffeeChatDto,
+} from './coffee-chat.dto.js';
+import { CoffeeChatsService } from './coffee-chats.service.js';
 
 /** 오퍼마다 대화가 하나 있어서 대화 번호는 오퍼 번호와 같다. */
 @Controller('chats')
 export class ChatsController {
-  constructor(private readonly chats: ChatsService) {}
+  constructor(
+    private readonly chats: ChatsService,
+    private readonly coffeeChats: CoffeeChatsService,
+  ) {}
 
   @Get()
   findAll(@CurrentUser() user: AuthUser, @Query() page: PageDto) {
@@ -80,5 +88,25 @@ export class ChatsController {
     @Body() { isClosed }: CloseChatDto,
   ) {
     return this.chats.close(user, id, isClosed);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Post(':id/coffee-chats')
+  requestCoffeeChat(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RequestCoffeeChatDto,
+  ) {
+    return this.coffeeChats.request(user, id, dto);
+  }
+
+  @Put(':id/coffee-chats/:coffeeChatId')
+  answerCoffeeChat(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('coffeeChatId', ParseUUIDPipe) coffeeChatId: string,
+    @Body() dto: AnswerCoffeeChatDto,
+  ) {
+    return this.coffeeChats.answer(user, id, coffeeChatId, dto);
   }
 }

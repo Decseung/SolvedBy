@@ -52,6 +52,7 @@ model Candidate {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   cases         ProblemCase[]
+  photos        CardPhoto[]
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers        Offer[]
   savedBy       SavedCard[]
@@ -60,21 +61,43 @@ model Candidate {
   @@index([isPublished, createdAt])
 }
 
-/// 상황(problem) → 한 일과 이유(decision) → 결과나 배운 점(result)으로 적는 경험
+/// 해본 일 하나. 글과 사진을 에디터로 자유롭게 쓴다
 model ProblemCase {
-  id          String    @id @default(uuid()) @db.Uuid
-  candidateId String    @db.Uuid
+  id          String      @id @default(uuid()) @db.Uuid
+  candidateId String      @db.Uuid
   title       String
-  problem     String
-  decision    String
-  result      String
-  /// 팀 작업에서 본인이 맡은 범위
-  myRole      String
-  evidenceUrl String?
-  position    Int       @default(0)
-  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  /// 에디터가 만든 글(JSON). 저장할 수 있는 조각은 src/common/case-body.ts에 있다
+  body        Json
+  /// 목록에 보여줄 글의 한 토막. 저장할 때 body에서 뽑는다
+  excerpt     String
+  position    Int         @default(0)
+  candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  photos      CardPhoto[]
 
   @@index([candidateId, position])
+}
+
+/// 카드의 글에 넣은 사진. 파일은 PhotoFiles에 있고 여기에는 주인과 크기만 적는다
+model CardPhoto {
+  id          String       @id @default(uuid()) @db.Uuid
+  candidateId String       @db.Uuid
+  /// 사진이 들어간 글. 올리기만 하고 글을 저장하지 않았으면 null
+  caseId      String?      @db.Uuid
+  /// 글 안에서의 순서. 첫 사진이 목록의 대표 사진이다
+  position    Int          @default(0)
+  width       Int
+  height      Int
+  createdAt   DateTime     @default(now())
+  candidate   Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  case        ProblemCase? @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@index([caseId, position])
+}
+
+/// 기록은 지워졌지만 아직 파일이 남은 사진. CardPhoto가 지워질 때 DB의 트리거가 넣는다
+model DeletedPhoto {
+  id String @id @db.Uuid
 }
 
 enum UserRole {

@@ -9,6 +9,7 @@ import {
   plainButton,
   secondaryButton,
 } from "@/app/me/card/form";
+import { CaseBody } from "@/components/case-body";
 import type { ProblemCase } from "@/lib/api";
 import { api } from "@/lib/client-api";
 import { RequireRole, useSession } from "@/lib/session";
@@ -181,11 +182,8 @@ function List<T>({
 export function CardCases({ cases }: { cases: ProblemCase[] }) {
   return cases.map((item) => (
     <div key={item.id} className="not-first:mt-5">
-      <p className="font-semibold">{item.title}</p>
-      <p className="mt-1 whitespace-pre-line">
-        {[item.problem, item.decision, item.result, item.myRole].join("\n\n")}
-      </p>
-      {item.evidenceUrl && <p className="mt-1">{item.evidenceUrl}</p>}
+      <p className="mb-2 text-lg font-bold">{item.title}</p>
+      <CaseBody title={item.title} body={item.body} viewer="admin" compact />
     </div>
   ));
 }

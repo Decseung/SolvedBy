@@ -54,8 +54,14 @@ async function send(path: string, { method = "GET", body, signal }: Options) {
       signal,
       cache: "no-store",
       headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        // 파일을 보낼 때는 브라우저가 알맞은 값을 직접 적는다.
+        body === undefined || body instanceof FormData
+          ? undefined
+          : { "Content-Type": "application/json" },
+      body:
+        body === undefined || body instanceof FormData
+          ? body
+          : JSON.stringify(body),
     });
   } catch (error) {
     // 호출한 쪽에서 취소한 요청은 오류 문구로 바꾸지 않는다.
@@ -105,6 +111,8 @@ function toMessage(status: number, message: unknown) {
     return "요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.";
   if (status >= 500)
     return "서버에 문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.";
+  if (status === 413)
+    return "파일이 너무 커요. 10MB보다 작은 것으로 올려 주세요.";
   if (status === 400) return "입력한 내용을 확인해 주세요.";
   return "요청을 처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
 }

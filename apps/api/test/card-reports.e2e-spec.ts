@@ -9,6 +9,7 @@ import { setupApp } from '../src/app.setup.js';
 import type { UserRole } from '../src/generated/prisma/enums.js';
 import { type Mail, MailSender } from '../src/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bodyOf } from './case-body.js';
 
 describe('카드 신고', () => {
   let app: INestApplication<App>;
@@ -62,10 +63,8 @@ describe('카드 신고', () => {
                   cases: {
                     create: {
                       title: '전시',
-                      problem: '상황',
-                      decision: '한 일',
-                      result: '결과',
-                      myRole: '맡은 일',
+                      body: bodyOf('상황', '결과'),
+                      excerpt: '결과',
                     },
                   },
                 },
@@ -156,7 +155,7 @@ describe('카드 신고', () => {
       card: {
         displayName: '하늘',
         skills: ['기획'],
-        cases: [{ title: '전시', result: '결과' }],
+        cases: [{ title: '전시', body: bodyOf('상황', '결과') }],
         isPublished: true,
         isRemoved: false,
         isSuspended: false,

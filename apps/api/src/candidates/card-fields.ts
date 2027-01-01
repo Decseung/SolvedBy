@@ -11,20 +11,28 @@ export const publicCard = {
   createdAt: true,
 } satisfies Prisma.CandidateSelect;
 
-/** 목록에서는 대표 경험의 결과 한 줄만 보여준다. */
+/** 목록에서는 첫 경험의 글 한 토막과 가장 앞에 있는 사진만 보여준다. */
 export const cardSummary = {
   ...publicCard,
   cases: {
     orderBy: { position: 'asc' },
     take: 1,
-    select: { result: true },
+    select: { excerpt: true },
+  },
+  photos: {
+    where: { caseId: { not: null } },
+    orderBy: [{ case: { position: 'asc' } }, { position: 'asc' }],
+    take: 1,
+    select: { id: true, width: true, height: true },
   },
 } satisfies Prisma.CandidateSelect;
 
 export const toCardItem = ({
   cases,
+  photos,
   ...card
 }: Prisma.CandidateGetPayload<{ select: typeof cardSummary }>) => ({
   ...card,
-  result: cases[0]?.result ?? null,
+  excerpt: cases[0]?.excerpt || null,
+  cover: photos[0] ?? null,
 });

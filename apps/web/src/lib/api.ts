@@ -1,5 +1,7 @@
 import "server-only";
+import type { CaseBody } from "./case-body";
 import type { JobRole } from "./job-role";
+import type { PhotoInfo } from "./photo";
 
 export interface CandidateCard {
   id: string;
@@ -13,18 +15,17 @@ export interface CandidateCard {
 }
 
 export interface CandidateListItem extends CandidateCard {
-  /** 대표 사례의 결과 한 줄 */
-  result: string | null;
+  /** 첫 경험의 글 한 토막 */
+  excerpt: string | null;
+  /** 가장 앞에 있는 사진 */
+  cover: PhotoInfo | null;
 }
 
 export interface ProblemCase {
   id: string;
   title: string;
-  problem: string;
-  decision: string;
-  result: string;
-  myRole: string;
-  evidenceUrl: string | null;
+  body: CaseBody;
+  excerpt: string;
 }
 
 export interface CandidateDetail extends CandidateCard {

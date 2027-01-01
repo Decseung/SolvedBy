@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { Byline } from "@/components/byline";
+import { CaseBody } from "@/components/case-body";
 import { getCandidate, getCandidates } from "@/lib/api";
 import { JOB_ROLES, jobLabel, type JobRole } from "@/lib/job-role";
 import { BackToCards } from "../back-to-cards";
@@ -42,7 +43,6 @@ export default function CandidatePage({
 
 const columns =
   "mt-5 grid gap-16 md:mt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-20";
-const stepLabel = "text-base font-bold text-brand";
 
 async function Candidate({
   params,
@@ -97,39 +97,9 @@ async function Candidate({
                 >
                   {item.title}
                 </h2>
-                <dl className="mt-8 grid gap-10 md:mt-10 md:gap-12">
-                  <Step label="상황" text={item.problem} />
-                  <Step label="한 일" text={item.decision} />
-                  <div className="rounded-3xl bg-face p-6 md:p-9">
-                    <dt className={stepLabel}>결과</dt>
-                    <dd
-                      className={`mt-2 whitespace-pre-line ${
-                        // 짧은 결과만 크게 보여준다. 긴 글이 전부 굵으면 읽기 어렵다.
-                        item.result.length <= 100
-                          ? "text-[22px] leading-normal font-bold tracking-[-0.035em] md:text-[27px]"
-                          : "text-lg leading-[1.75] md:text-[19px]"
-                      }`}
-                    >
-                      {item.result}
-                    </dd>
-                  </div>
-                  <Step label="맡은 부분" text={item.myRole} />
-                  {item.evidenceUrl && (
-                    <div>
-                      <dt className={stepLabel}>참고 링크</dt>
-                      <dd className="mt-1">
-                        <a
-                          href={item.evidenceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow ugc"
-                          className="inline-flex min-h-11 items-center break-all underline underline-offset-4 hover:text-brand"
-                        >
-                          {item.evidenceUrl}
-                        </a>
-                      </dd>
-                    </div>
-                  )}
-                </dl>
+                <div className="mt-8 md:mt-10">
+                  <CaseBody title={item.title} body={item.body} />
+                </div>
               </section>
             ))}
           </div>
@@ -200,17 +170,6 @@ async function SameRole({
         ))}
       </ul>
     </section>
-  );
-}
-
-function Step({ label, text }: { label: string; text: string }) {
-  return (
-    <div>
-      <dt className={stepLabel}>{label}</dt>
-      <dd className="mt-2 text-lg leading-[1.75] whitespace-pre-line md:text-[19px]">
-        {text}
-      </dd>
-    </div>
   );
 }
 

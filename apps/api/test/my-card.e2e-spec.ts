@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import type { UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bodyOf } from './case-body.js';
 
 describe('내 카드', () => {
   let app: INestApplication<App>;
@@ -38,10 +39,7 @@ describe('내 카드', () => {
   };
   const problemCase = {
     title: '토큰 재발급',
-    problem: '상황',
-    decision: '판단',
-    result: '결과',
-    myRole: '역할',
+    body: bodyOf('# 상황', '문의가 많았어요.', '# 결과', '문의가 줄었어요.'),
   };
 
   async function loginAs(role: UserRole = 'CANDIDATE') {
@@ -222,19 +220,20 @@ describe('내 카드', () => {
     await me.put('', { ...card, jobDetail: null }).expect(200);
   });
 
-  it('위험한 링크와 빈 내용은 거절하고, 링크는 다시 비울 수 있다', async () => {
+  it('빈 내용과 네 칸으로 나눠 쓰던 예전 모양은 거절한다', async () => {
     const me = await loginAs();
     await me.put('', card).expect(200);
     await me.put('', { ...card, headline: '   ' }).expect(400);
-    await me
-      .post('/cases', { ...problemCase, evidenceUrl: 'javascript:alert(1)' })
-      .expect(400);
-    const { body } = await me
-      .post('/cases', { ...problemCase, evidenceUrl: 'https://github.com/a/b' })
-      .expect(201);
-    const cleared = await me
-      .put(`/cases/${body.cases[0].id}`, problemCase)
-      .expect(200);
-    expect(cleared.body.cases[0].evidenceUrl).toBeNull();
+    const { title } = problemCase;
+    for (const wrong of [
+      { title },
+      { title, body: bodyOf() },
+      { title, body: bodyOf('  ') },
+      { title: ' ', body: problemCase.body },
+      { title, problem: '상황', decision: '판단', result: '결과' },
+    ]) {
+      await me.post('/cases', wrong).expect(400);
+    }
+    expect((await me.get()).body.cases).toEqual([]);
   });
 });

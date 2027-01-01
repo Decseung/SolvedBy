@@ -41,7 +41,7 @@ export async function Latest() {
         <li key={card.id}>
           <Link href={`/candidates/${card.id}`} className={s.realCard}>
             <h3>{card.headline}</h3>
-            {i < 2 && card.result && <p>{card.result}</p>}
+            {i < 2 && card.excerpt && <p>{card.excerpt}</p>}
             <span className={s.realMeta}>
               <span className={s.byline}>
                 <Tick />

@@ -101,7 +101,11 @@ describe('카드 저장과 오퍼 상태', () => {
       await call('put', `/me/company/saved-cards/${id}`).expect(204);
     }
     const { body, text } = await call('get', '/me/company/saved-cards');
-    expect(body.items[0]).toMatchObject({ id: b.id, result: null });
+    expect(body.items[0]).toMatchObject({
+      id: b.id,
+      excerpt: null,
+      cover: null,
+    });
     expect(text).not.toContain('secret-');
     expect(await savedIds(call)).toEqual([b.id, a.id]);
     expect(await savedIds((await newCompany()).call)).toEqual([]);

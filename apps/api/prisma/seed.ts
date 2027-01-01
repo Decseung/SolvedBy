@@ -220,14 +220,21 @@ for (const { key, case: problemCase, ...card } of samples) {
   await verify(userId, contactEmail);
 }
 
+const sampleCompany = {
+  name: '샘플 회사',
+  intro:
+    '동네 가게가 예약과 단골을 쉽게 관리하도록 돕는 서비스를 만들어요. 열두 명이 함께 일해요.',
+  location: '서울 성동구',
+  website: 'https://example.com',
+};
 const company = await prisma.user.upsert({
   where: { email: 'sample-company@example.com' },
-  update: {},
+  update: { company: { update: sampleCompany } },
   create: {
     email: 'sample-company@example.com',
     passwordHash,
     role: 'COMPANY',
-    company: { create: { name: '샘플 회사' } },
+    company: { create: sampleCompany },
   },
 });
 await verify(company.id, 'sample-company@example.com');

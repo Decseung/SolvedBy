@@ -79,8 +79,8 @@ function Menu({ pathname }: { pathname: string | null }) {
       >
         {link("/candidates", "카드 둘러보기")}
         {user?.role === "CANDIDATE" && link("/me/card", "내 카드")}
-        {user &&
-          link("/offers", user.role === "COMPANY" ? "보낸 오퍼" : "오퍼")}
+        {user?.role === "COMPANY" && link("/me/company", "내 회사")}
+        {user && link("/offers", "오퍼")}
         {user ? (
           <button
             type="button"

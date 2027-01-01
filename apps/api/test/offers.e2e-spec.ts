@@ -49,12 +49,16 @@ describe('오퍼', () => {
     };
   };
 
-  async function newCompany(name = '테스트 회사', isVerified = true) {
+  async function newCompany(
+    name = '테스트 회사',
+    isVerified = true,
+    intro: string | null = '동네 가게를 돕는 서비스를 만들어요.',
+  ) {
     const user = await prisma.user.create({
       data: {
         ...account(isVerified),
         role: 'COMPANY',
-        company: { create: { name } },
+        company: { create: { name, intro } },
       },
     });
     return client(user.id, 'COMPANY');
@@ -86,6 +90,69 @@ describe('오퍼', () => {
     candidateId,
     position: '고객지원 담당자',
     message: '해본 일을 보고 연락드립니다.',
+    employmentType: 'FULL_TIME',
+    workplace: '서울 성동구',
+    salaryPeriod: 'YEAR',
+    salaryMin: 32_000_000,
+    salaryMax: 36_000_000,
+  });
+
+  it('지원자는 근무 조건과 회사 소개를 함께 본다', async () => {
+    const company = await newCompany();
+    const { call, cardId } = await newCandidate();
+    const { candidateId: _, ...content } = offerTo(cardId);
+    const info = {
+      name: '바다 커피',
+      intro: '바다 근처에서 커피를 볶아요.',
+      location: null,
+      website: 'https://example.com',
+    };
+    await company('put', '/me/company', info).expect(200);
+    const sent = await company('post', '/offers', offerTo(cardId)).expect(201);
+    expect(sent.body).toMatchObject(content);
+
+    const inbox = await call('get', '/offers/received').expect(200);
+    expect(inbox.body.items[0]).toMatchObject(content);
+    expect(inbox.body.items[0].company).toEqual(info);
+    const answered = await call('put', `/offers/${sent.body.id}/response`, {
+      accept: true,
+    }).expect(200);
+    expect(answered.body.company).toEqual(info);
+  });
+
+  it('회사 소개를 적지 않은 기업은 오퍼를 보낼 수 없다', async () => {
+    const company = await newCompany('소개 없는 회사', true, null);
+    const { cardId } = await newCandidate();
+    await company('post', '/offers', offerTo(cardId)).expect(403);
+  });
+
+  it.each([
+    { employmentType: undefined },
+    { employmentType: 'FOREVER' },
+    { workplace: '  ' },
+    { salaryPeriod: undefined },
+    { salaryMin: undefined },
+    { salaryMin: 0 },
+    { salaryMin: 3200.5 },
+    { salaryMin: '32000000' },
+    { salaryMin: 2_000_000_000 },
+    { salaryMax: 31_000_000 },
+  ])('근무 조건이 빠지거나 틀리면 보낼 수 없다: %o', async (wrong) => {
+    const company = await newCompany();
+    const { cardId } = await newCandidate();
+    await company('post', '/offers', { ...offerTo(cardId), ...wrong }).expect(
+      400,
+    );
+  });
+
+  it('급여가 정해져 있으면 최대 금액을 비울 수 있다', async () => {
+    const company = await newCompany();
+    const { cardId } = await newCandidate();
+    const { body } = await company('post', '/offers', {
+      ...offerTo(cardId),
+      salaryMax: null,
+    }).expect(201);
+    expect(body.salaryMax).toBeNull();
   });
 
   it('이메일을 인증하지 않은 기업은 오퍼를 보낼 수 없다', async () => {

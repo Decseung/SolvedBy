@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CompanyForm } from "@/components/company-form";
 import { EmailVerification } from "@/components/email-verification";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
+import {
+  EMPLOYMENT_TYPES,
+  type EmploymentType,
+  SALARY_PERIODS,
+  type SalaryPeriod,
+  salaryText,
+} from "@/lib/offer-terms";
 import { isVerifiedEmail, useSession } from "@/lib/session";
 
 const box = "rounded-[28px] p-6 md:p-8";
@@ -59,6 +67,19 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
   if (!user.email || !isVerifiedEmail(user, user.email)) {
     return <VerifyFirst key={user.id} loginEmail={user.email} />;
   }
+  if (!user.company?.intro) {
+    return (
+      <section aria-labelledby="offer-title" className={floating}>
+        <h2 id="offer-title" className={heading}>
+          회사를 소개해 주세요
+        </h2>
+        <p className="mt-2 mb-6 text-base text-muted">
+          지원자가 오퍼와 함께 읽어요. 한 번만 적으면 돼요.
+        </p>
+        <CompanyForm key={user.id} user={user} />
+      </section>
+    );
+  }
   // 다른 카드나 다른 계정에 입력과 결과가 남지 않게 한다.
   return (
     <OfferForm key={`${user.id}:${candidateId}`} candidateId={candidateId} />
@@ -98,6 +119,13 @@ function VerifyFirst({ loginEmail }: { loginEmail: string | null }) {
 function OfferForm({ candidateId }: { candidateId: string }) {
   const [position, setPosition] = useState("");
   const [message, setMessage] = useState("");
+  const [type, setType] = useState<EmploymentType>();
+  const [workplace, setWorkplace] = useState("");
+  const [salary, setSalary] = useState<Salary>({
+    period: "YEAR",
+    min: "",
+    max: "",
+  });
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<"sent" | "duplicate">();
   const [error, setError] = useState("");
@@ -108,8 +136,18 @@ function OfferForm({ candidateId }: { candidateId: string }) {
       candidateId,
       position: position.trim(),
       message: message.trim(),
+      employmentType: type,
+      workplace: workplace.trim(),
+      salaryPeriod: salary.period,
+      ...toWon(salary),
     };
     if (!body.position) return setError("제안하는 직무를 적어 주세요.");
+    if (!type) return setError("고용 형태를 골라 주세요.");
+    if (!body.workplace) return setError("근무지를 적어 주세요.");
+    if (!body.salaryMin) return setError("급여를 적어 주세요.");
+    if (body.salaryMax !== null && body.salaryMax < body.salaryMin) {
+      return setError("급여의 뒤 금액이 앞 금액보다 작아요.");
+    }
     if (body.message.length < 10) {
       return setError("메시지를 10자 이상 적어 주세요.");
     }
@@ -160,6 +198,48 @@ function OfferForm({ candidateId }: { candidateId: string }) {
           className={`h-[52px] ${field}`}
         />
       </div>
+      <fieldset className="mt-5">
+        <legend className="text-base font-[650]">고용 형태</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {Object.entries(EMPLOYMENT_TYPES).map(([value, label]) => (
+            <label key={value} className={chip}>
+              <input
+                type="radio"
+                name="employment-type"
+                value={value}
+                checked={type === value}
+                onChange={() => {
+                  setType(value as EmploymentType);
+                  // 금액을 적기 전이면 흔히 쓰는 기준으로 바꿔 준다.
+                  if (!salary.min && !salary.max) {
+                    setSalary({
+                      ...salary,
+                      period: USUAL_PERIOD[value as EmploymentType],
+                    });
+                  }
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-5">
+        <label htmlFor="offer-workplace" className="text-base font-[650]">
+          근무지
+        </label>
+        <input
+          id="offer-workplace"
+          required
+          maxLength={50}
+          value={workplace}
+          onChange={(event) => setWorkplace(event.target.value)}
+          placeholder="예: 서울 성동구, 재택"
+          className={`h-[52px] placeholder:text-hint ${field}`}
+        />
+      </div>
+      <SalaryField value={salary} onChange={setSalary} />
       <div className="mt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
           <label htmlFor="offer-message" className="font-[650]">
@@ -190,6 +270,94 @@ function OfferForm({ candidateId }: { candidateId: string }) {
         {sending ? "보내는 중…" : "오퍼 보내기"}
       </button>
     </form>
+  );
+}
+
+interface Salary {
+  period: SalaryPeriod;
+  /** 숫자만 담는다. 단위는 기간에 따라 만 원이나 원이다. */
+  min: string;
+  max: string;
+}
+
+const USUAL_PERIOD: Record<EmploymentType, SalaryPeriod> = {
+  FULL_TIME: "YEAR",
+  CONTRACT: "YEAR",
+  INTERN: "MONTH",
+  PART_TIME: "HOUR",
+};
+
+const toWon = ({ period, min, max }: Salary) => ({
+  salaryMin: Number(min) * SALARY_PERIODS[period].unit,
+  salaryMax: max ? Number(max) * SALARY_PERIODS[period].unit : null,
+});
+
+const chip =
+  "relative flex min-h-11 cursor-pointer items-center rounded-xl bg-face px-3.5 text-base font-[550] transition-colors hover:bg-face-deep has-checked:bg-brand-soft has-checked:text-brand has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-brand has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand";
+
+function SalaryField({
+  value,
+  onChange,
+}: {
+  value: Salary;
+  onChange: (value: Salary) => void;
+}) {
+  const id = useId();
+  const { salaryMin, salaryMax } = toWon(value);
+  const unit = value.period === "HOUR" ? "원" : "만 원";
+  const amount = (key: "min" | "max", label: string) => (
+    <input
+      aria-label={`${label} (${unit})`}
+      aria-describedby={`${id}-preview`}
+      inputMode="numeric"
+      autoComplete="off"
+      required={key === "min"}
+      value={value[key] && Number(value[key]).toLocaleString("ko-KR")}
+      onChange={(event) =>
+        onChange({
+          ...value,
+          [key]: event.target.value
+            .replace(/\D/g, "")
+            .slice(0, value.period === "HOUR" ? 6 : 5),
+        })
+      }
+      placeholder={key === "max" ? "선택" : undefined}
+      className={`mt-0! h-[52px] min-w-0 text-right focus-visible:outline-offset-0 tabular-nums placeholder:text-hint ${field}`}
+    />
+  );
+  return (
+    <fieldset className="mt-5 min-w-0">
+      <legend className="text-base font-[650]">급여</legend>
+      <div className="mt-2 flex gap-2">
+        {Object.entries(SALARY_PERIODS).map(([period, { label }]) => (
+          <label key={period} className={chip}>
+            <input
+              type="radio"
+              name="salary-period"
+              value={period}
+              checked={value.period === period}
+              // 단위가 달라지므로 앞에 적은 금액은 지운다.
+              onChange={() =>
+                onChange({ period: period as SalaryPeriod, min: "", max: "" })
+              }
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-base">
+        {amount("min", "최소 금액")}
+        <span aria-hidden="true">~</span>
+        {amount("max", "최대 금액")}
+        <span className="shrink-0">{unit}</span>
+      </div>
+      <p id={`${id}-preview`} className="mt-1.5 text-base text-muted">
+        {salaryMin
+          ? `지원자에게 "${salaryText(value.period, salaryMin, salaryMax)}"으로 보여요.`
+          : "정해진 금액이면 앞 칸만 적어 주세요."}
+      </p>
+    </fieldset>
   );
 }
 

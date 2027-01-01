@@ -145,11 +145,15 @@ model OAuthAccount {
 }
 
 model Company {
-  id     String  @id @default(uuid()) @db.Uuid
-  userId String  @unique @db.Uuid
-  name   String
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  offers Offer[]
+  id       String  @id @default(uuid()) @db.Uuid
+  userId   String  @unique @db.Uuid
+  name     String
+  /// 무엇을 하는 회사인지. 적어야 오퍼를 보낼 수 있다
+  intro    String?
+  location String?
+  website  String?
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offers   Offer[]
 }
 
 model RefreshToken {
@@ -188,21 +192,42 @@ enum OfferStatus {
   DECLINED
 }
 
+enum EmploymentType {
+  FULL_TIME
+  CONTRACT
+  INTERN
+  PART_TIME
+}
+
+enum SalaryPeriod {
+  YEAR
+  MONTH
+  HOUR
+}
+
 /// 기업이 지원자에게 보낸 제안
 model Offer {
-  id          String      @id @default(uuid()) @db.Uuid
-  companyId   String      @db.Uuid
-  candidateId String      @db.Uuid
-  position    String
-  message     String
+  id             String          @id @default(uuid()) @db.Uuid
+  companyId      String          @db.Uuid
+  candidateId    String          @db.Uuid
+  position       String
+  message        String
+  /// 근무 조건. 새 오퍼는 꼭 적는다. 이 항목이 생기기 전에 보낸 오퍼만 null
+  employmentType EmploymentType?
+  workplace      String?
+  salaryPeriod   SalaryPeriod?
+  /// 원 단위
+  salaryMin      Int?
+  /// 정해진 금액이면 null
+  salaryMax      Int?
   /// 만료는 따로 저장하지 않고 expiresAt으로 판단한다
-  status      OfferStatus @default(PENDING)
-  createdAt   DateTime    @default(now())
-  expiresAt   DateTime
-  respondedAt DateTime?
-  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  mails       OfferMail[]
+  status         OfferStatus     @default(PENDING)
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+  respondedAt    DateTime?
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate      Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  mails          OfferMail[]
 
   /// 한 기업은 같은 지원자에게 한 번만 제안할 수 있다
   @@unique([companyId, candidateId])

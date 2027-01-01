@@ -129,6 +129,9 @@ describe('오퍼 알림 메일', () => {
       workplace: '부산 영도구',
       salaryPeriod: 'HOUR',
       salaryMin: 12_000,
+      firstTasks: '문의 메일에 답하고 자주 묻는 질문을 정리해요.',
+      onboarding: '첫 달은 옆자리 선배가 하루에 한 번 함께 봐요.',
+      nextSteps: '30분쯤 온라인으로 이야기하고 결정해요.',
     }).expect(201);
     const put = await client(candidate.id, 'CANDIDATE');
     const offerId = body.id as string;

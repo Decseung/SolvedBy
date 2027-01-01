@@ -49,4 +49,28 @@ export class SendOfferDto {
   @Min(1)
   @Max(MAX_SALARY)
   salaryMax?: number | null;
+
+  /** 들어오면 처음 맡을 일 */
+  @Trim()
+  @IsString()
+  @Length(10, 1000)
+  firstTasks: string;
+
+  /** 누가 어떻게 알려주는지 */
+  @Trim()
+  @IsString()
+  @Length(10, 1000)
+  onboarding: string;
+
+  /** 수락한 뒤의 진행 */
+  @Trim()
+  @IsString()
+  @Length(10, 1000)
+  nextSteps: string;
+
+  @Trim()
+  @IsOptional()
+  @IsString()
+  @Length(1, 1000)
+  team?: string | null;
 }

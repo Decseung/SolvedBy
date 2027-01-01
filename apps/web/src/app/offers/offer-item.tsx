@@ -5,16 +5,25 @@ import { Fragment, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Byline } from "@/components/byline";
 import { CompanyAbout } from "@/components/company-about";
+import { PreferenceList } from "@/app/me/card/preference-section";
 import { ContactLink } from "@/components/contact-link";
 import { Tick } from "@/components/logo";
+import { OfferDetailList } from "@/components/offer-details";
+import { ErrorText, useAction } from "@/app/me/card/form";
 import { api, ApiError } from "@/lib/client-api";
 import { type JobRole, jobLabel } from "@/lib/job-role";
+import {
+  compareTerms,
+  type JobPreference,
+  preferenceList,
+} from "@/lib/job-preference";
+import type { OfferDetails } from "@/lib/offer-details";
 import { type OfferTerms, termList } from "@/lib/offer-terms";
 import type { CompanyInfo } from "@/lib/session";
 import { type MyReport, Report } from "@/components/report";
 import { OFFER_REPORT_REASONS } from "@/lib/report-reason";
 
-interface Offer extends OfferTerms {
+interface Offer extends OfferTerms, OfferDetails {
   id: string;
   position: string;
   message: string;
@@ -32,6 +41,8 @@ export interface ReceivedOffer extends Omit<Offer, "position" | "message"> {
     /** 국세청과 운영자가 확인한 기업인지 */
     isVerified: boolean;
   };
+  /** 이 기업에 내 희망 조건을 열었는지 */
+  isPreferenceOpen: boolean;
   /** 내가 신고했으면 처리 상태 */
   report: MyReport | null;
 }
@@ -46,6 +57,8 @@ export interface SentOffer extends Offer {
     isPublished: boolean;
   };
   contactEmail: string | null;
+  /** 지원자가 열어 줬을 때만 온다. */
+  preference: JobPreference | null;
   /** 운영자가 내렸으면 그 이유 */
   removedReason: string | null;
 }
@@ -130,9 +143,16 @@ function DaysLeft({
   );
 }
 
-/** 수락할지 정할 때 가장 먼저 보는 조건. 급여만 크게 보여준다. */
-function Terms({ offer }: { offer: OfferTerms & Pick<Offer, "status"> }) {
+/** 수락할지 정할 때 가장 먼저 보는 조건. 급여만 크게 보여주고, 내 희망 조건과 견준다. */
+function Terms({
+  offer,
+  preference,
+}: {
+  offer: OfferTerms & Pick<Offer, "status">;
+  preference: JobPreference | null;
+}) {
   const terms = termList(offer);
+  const wishes = preference && compareTerms(offer, preference);
   if (terms.length === 0) return null;
   return (
     <dl
@@ -150,14 +170,40 @@ function Terms({ offer }: { offer: OfferTerms & Pick<Offer, "status"> }) {
           >
             {text}
           </dd>
+          <Wish {...wishes?.get(label)} />
         </div>
       ))}
     </dl>
   );
 }
 
+/** 이 조건이 내 희망과 맞는지. 지원자 화면에만 나온다. */
+function Wish({ wish, fits }: { wish?: string; fits?: boolean | null }) {
+  if (!wish) return null;
+  return fits ? (
+    <dd className="text-base font-semibold text-brand">희망과 맞아요</dd>
+  ) : (
+    <dd className="text-base text-muted">
+      {fits === false && (
+        <span className="font-semibold text-ink">희망과 달라요 </span>
+      )}
+      <span className="inline-block">내 희망: {wish}</span>
+    </dd>
+  );
+}
+
 /** 연락처를 기업에 넘기기 전에 법에서 알리라고 정한 다섯 가지를 보여준다. */
-function ContactConsent({ companyName }: { companyName: string }) {
+function ContactConsent({
+  companyName,
+  preference,
+  openPreference,
+  onOpenPreference,
+}: {
+  companyName: string;
+  preference: JobPreference | null;
+  openPreference: boolean;
+  onOpenPreference: (open: boolean) => void;
+}) {
   const facts = [
     ["받는 곳", companyName],
     ["넘기는 것", "카드에 적은 연락 이메일"],
@@ -179,7 +225,89 @@ function ContactConsent({ companyName }: { companyName: string }) {
         동의하지 않아도 되지만, 그러면 오퍼를 수락할 수 없어요. 수락한 답은 바꿀
         수 없어요.
       </p>
+      {preference && (
+        <label className="mt-4 flex cursor-pointer gap-3 rounded-2xl bg-white p-4">
+          <input
+            type="checkbox"
+            checked={openPreference}
+            onChange={(event) => onOpenPreference(event.target.checked)}
+            className="mt-1 size-5 shrink-0 accent-brand"
+          />
+          <span className="min-w-0">
+            <span className="font-semibold">희망 조건도 보여주기 (선택)</span>
+            <span className="mt-0.5 block text-base break-words text-muted">
+              {preferenceList(preference)
+                .map(({ text }) => text)
+                .join(" · ")}
+            </span>
+            <span className="mt-0.5 block text-base text-muted">
+              근무 조건을 이야기할 때만 쓰고, 언제든 다시 닫을 수 있어요.
+            </span>
+          </span>
+        </label>
+      )}
     </>
+  );
+}
+
+/** 수락한 기업에 희망 조건을 열고 닫는다. */
+function PreferenceAccess({
+  offer,
+  hasPreference,
+  onChanged,
+}: {
+  offer: ReceivedOffer;
+  hasPreference: boolean;
+  onChanged: (offer: ReceivedOffer) => void;
+}) {
+  const { busy, error, run } = useAction();
+  const isOpen = offer.isPreferenceOpen;
+  if (!hasPreference) {
+    return (
+      <p className="mt-3 text-base text-muted">
+        <Link
+          href="/me/card#preference-title"
+          className="underline underline-offset-4 hover:text-ink"
+        >
+          희망 조건을 적으면
+        </Link>{" "}
+        이 기업에 보여줄 수 있어요.
+      </p>
+    );
+  }
+  if (!isOpen && !offer.company.isVerified) return null;
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p role="status">
+          {isOpen
+            ? "이 기업에 내 희망 조건을 보여주고 있어요."
+            : "이 기업에는 내 희망 조건이 안 보여요."}
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () =>
+              onChanged(
+                await api<ReceivedOffer>(`/offers/${offer.id}/preference`, {
+                  method: "PUT",
+                  body: { isOpen: !isOpen },
+                }),
+              ),
+            )
+          }
+          className={secondary}
+        >
+          {busy
+            ? "바꾸는 중…"
+            : isOpen
+              ? "그만 보여주기"
+              : "희망 조건 보여주기"}
+        </button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 
@@ -187,6 +315,7 @@ const panel = "rounded-[28px] p-5 sm:p-7";
 
 export function ReceivedOfferItem({
   offer,
+  preference,
   now,
   confirming,
   onConfirm,
@@ -194,6 +323,7 @@ export function ReceivedOfferItem({
   onConflict,
 }: {
   offer: ReceivedOffer;
+  preference: JobPreference | null;
   now: number;
   /** 확인 중인 답(true는 수락). 이 오퍼를 확인 중이 아니면 undefined */
   confirming: boolean | undefined;
@@ -202,6 +332,7 @@ export function ReceivedOfferItem({
   onConflict: (message: string) => void;
 }) {
   const [sending, setSending] = useState(false);
+  const [openPreference, setOpenPreference] = useState(false);
   const [error, setError] = useState("");
   const acceptRef = useRef<HTMLButtonElement>(null);
   const declineRef = useRef<HTMLButtonElement>(null);
@@ -213,7 +344,7 @@ export function ReceivedOfferItem({
     try {
       const next = await api<ReceivedOffer>(`/offers/${offer.id}/response`, {
         method: "PUT",
-        body: { accept },
+        body: { accept, openPreference: accept && openPreference },
       });
       // 누른 버튼이 사라지므로 결과 문장으로 초점을 옮긴다.
       flushSync(() => onChanged(next));
@@ -265,8 +396,9 @@ export function ReceivedOfferItem({
         </div>
         <Badge offer={offer} now={now} />
       </div>
-      <Terms offer={offer} />
+      <Terms offer={offer} preference={preference} />
       <p className="mt-4 whitespace-pre-line">{offer.message}</p>
+      <OfferDetailList offer={offer} />
       {offer.company.intro && (
         <section className="mt-5 border-t border-line pt-4">
           <h3 className="mb-1 font-bold">{offer.company.name} 소개</h3>
@@ -298,12 +430,24 @@ export function ReceivedOfferItem({
         {offer.status === "DECLINED" && "거절했어요."}
         {offer.status === "EXPIRED" && "답할 기한이 지났어요."}
       </p>
+      {offer.status === "ACCEPTED" && (
+        <PreferenceAccess
+          offer={offer}
+          hasPreference={preference !== null}
+          onChanged={onChanged}
+        />
+      )}
       {offer.status === "PENDING" && <DaysLeft offer={offer} now={now} />}
       {offer.status === "PENDING" &&
         (confirming !== undefined ? (
           <div className="mt-5 rounded-2xl bg-face p-4 sm:p-5">
             {confirming ? (
-              <ContactConsent companyName={offer.company.name} />
+              <ContactConsent
+                companyName={offer.company.name}
+                preference={preference}
+                openPreference={openPreference}
+                onOpenPreference={setOpenPreference}
+              />
             ) : (
               <p>
                 거절하면 되돌릴 수 없고, {offer.company.name}에서 다시 제안할 수
@@ -328,6 +472,7 @@ export function ReceivedOfferItem({
                 autoFocus
                 disabled={sending}
                 onClick={() => {
+                  setOpenPreference(false);
                   flushSync(() => onConfirm(undefined));
                   (confirming ? acceptRef : declineRef).current?.focus();
                 }}
@@ -422,6 +567,12 @@ export function SentOfferItem({
               : "연락처를 열어 줬어요"}
           </p>
           <ContactLink email={contactEmail} />
+          {offer.preference && (
+            <div className="mt-2 border-t border-ink/10 pt-3">
+              <h3 className="font-bold">지원자의 희망 조건</h3>
+              <PreferenceList preference={offer.preference} className="mt-2" />
+            </div>
+          )}
         </div>
       )}
       <p className="mt-3 font-semibold">{offer.position}</p>
@@ -431,6 +582,14 @@ export function SentOfferItem({
           .join(" · ")}
       </p>
       <p className="mt-2 whitespace-pre-line">{offer.message}</p>
+      {offer.firstTasks && (
+        <details className="mt-2">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-deep underline underline-offset-4">
+            보낸 설명 보기
+          </summary>
+          <OfferDetailList offer={offer} />
+        </details>
+      )}
       <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 보냄
       </p>

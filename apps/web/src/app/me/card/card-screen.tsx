@@ -17,6 +17,7 @@ import {
   secondaryButton,
   useAction,
 } from "./form";
+import { PreferenceSection } from "./preference-section";
 import {
   basicValues,
   EMPTY_CASE,
@@ -194,6 +195,7 @@ function CardEditor() {
         />
       </section>
       {!startedPublished && publication}
+      {card && <PreferenceSection />}
     </div>
   );
 }

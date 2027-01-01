@@ -11,6 +11,8 @@ import {
 import { CompanyAbout } from "@/components/company-about";
 import type { ProblemCase } from "@/lib/api";
 import { api } from "@/lib/client-api";
+import { OfferDetailList } from "@/components/offer-details";
+import type { OfferDetails } from "@/lib/offer-details";
 import { type OfferTerms, termList } from "@/lib/offer-terms";
 import {
   CARD_REPORT_REASONS,
@@ -50,12 +52,13 @@ interface CardItem extends Item {
 
 interface OfferItem extends Item {
   reason: keyof typeof OFFER_REPORT_REASONS;
-  offer: OfferTerms & {
-    position: string;
-    message: string;
-    createdAt: string;
-    isRemoved: boolean;
-  };
+  offer: OfferTerms &
+    OfferDetails & {
+      position: string;
+      message: string;
+      createdAt: string;
+      isRemoved: boolean;
+    };
   company: Pick<CompanyInfo, "name" | "intro" | "location" | "website"> & {
     verificationStatus: Verification["status"] | null;
     /** 문제없다고 본 것을 뺀, 이 회사가 받은 신고 수 */
@@ -250,6 +253,7 @@ function OfferReport({
             .join(" · ")}
         </p>
         <p className="mt-2 break-words whitespace-pre-line">{offer.message}</p>
+        <OfferDetailList offer={offer} />
       </div>
     </ReportItem>
   );

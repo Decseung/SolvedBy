@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
+import type { JobPreference } from "@/lib/job-preference";
 import { useSession } from "@/lib/session";
 import {
   ReceivedOfferItem,
@@ -19,6 +20,8 @@ interface Page<T> {
   pageSize: number;
   /** 보낸 오퍼에만 있다. */
   counts?: Record<Group, number>;
+  /** 받은 오퍼에만 있다. 나만 보는 내 희망 조건 */
+  preference?: JobPreference | null;
 }
 
 const GROUPS = {
@@ -176,6 +179,7 @@ function Offers({
                 {"company" in offer ? (
                   <ReceivedOfferItem
                     offer={offer}
+                    preference={data.preference ?? null}
                     now={now}
                     confirming={
                       confirming?.id === offer.id

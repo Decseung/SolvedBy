@@ -2,7 +2,9 @@
 
 import { type ReactNode, useState } from "react";
 import { plainButton, secondaryButton, useAction } from "@/app/me/card/form";
+import { OfferDetailList } from "@/components/offer-details";
 import type { ProblemCase } from "@/lib/api";
+import type { OfferDetails } from "@/lib/offer-details";
 import { api } from "@/lib/client-api";
 import {
   CardCases,
@@ -17,7 +19,11 @@ interface Item {
   at: string;
   reason: string;
   card?: { displayName: string; headline: string; cases: ProblemCase[] };
-  offer?: { position: string; message: string; companyName: string };
+  offer?: OfferDetails & {
+    position: string;
+    message: string;
+    companyName: string;
+  };
   account?: {
     email: string | null;
     role: "CANDIDATE" | "COMPANY";
@@ -66,7 +72,12 @@ function describe({ id, card, offer, account }: Item): {
     return {
       title: offer.position,
       by: offer.companyName,
-      content: <p className="whitespace-pre-line">{offer.message}</p>,
+      content: (
+        <>
+          <p className="whitespace-pre-line">{offer.message}</p>
+          <OfferDetailList offer={offer} />
+        </>
+      ),
       path: `/admin/offers/${id}/removal`,
       button: "다시 보이게 하기",
       after: "지원자가 다시 읽고, 기한이 남았으면 답할 수 있어요.",

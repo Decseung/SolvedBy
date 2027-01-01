@@ -12,6 +12,7 @@ import { MyCardModule } from './my-card/my-card.module.js';
 import { OfferReportsModule } from './offer-reports/offer-reports.module.js';
 import { OffersModule } from './offers/offers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CompanyVerificationModule,
     OffersModule,
     OfferReportsModule,
+    SavedCardsModule,
     MailModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

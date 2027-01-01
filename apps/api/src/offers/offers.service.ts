@@ -15,6 +15,10 @@ import {
   VerificationStatus,
 } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  FindSentOffersDto,
+  type SentGroup,
+} from './dto/find-sent-offers.dto.js';
 import { SendOfferDto } from './dto/send-offer.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -77,6 +81,17 @@ const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
     offer.status === OfferStatus.PENDING && offer.expiresAt <= new Date()
       ? ('EXPIRED' as const)
       : offer.status,
+});
+
+const sentGroups = (now: Date): Record<SentGroup, Prisma.OfferWhereInput> => ({
+  ACCEPTED: { status: OfferStatus.ACCEPTED },
+  WAITING: { status: OfferStatus.PENDING, expiresAt: { gt: now } },
+  CLOSED: {
+    OR: [
+      { status: OfferStatus.DECLINED },
+      { status: OfferStatus.PENDING, expiresAt: { lte: now } },
+    ],
+  },
 });
 
 @Injectable()
@@ -148,43 +163,88 @@ export class OffersService {
     }
   }
 
-  async findSent(userId: string, { page, pageSize }: PageDto) {
+  async findSent(userId: string, { group, page, pageSize }: FindSentOffersDto) {
     const { id: companyId } = await this.companyOf(userId);
-    const where = { companyId };
-    const [offers, total] = await this.prisma.$transaction(
+    const groups = sentGroups(new Date());
+    const count = (of: SentGroup) =>
+      this.prisma.offer.count({ where: { companyId, ...groups[of] } });
+    const [offers, accepted, waiting, closed] = await this.prisma.$transaction(
       [
         this.prisma.offer.findMany({
-          where,
+          where: { companyId, ...(group && groups[group]) },
           select: {
             ...offerFields,
             candidate: {
-              select: { id: true, displayName: true, headline: true },
+              select: {
+                id: true,
+                displayName: true,
+                jobRole: true,
+                jobDetail: true,
+                headline: true,
+                isPublished: true,
+              },
             },
           },
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          // 수락한 오퍼는 방금 수락한 것부터 본다.
+          orderBy: [
+            group === 'ACCEPTED'
+              ? { respondedAt: 'desc' }
+              : { createdAt: 'desc' },
+            { id: 'asc' },
+          ],
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
-        this.prisma.offer.count({ where }),
+        count('ACCEPTED'),
+        count('WAITING'),
+        count('CLOSED'),
       ],
       oneSnapshot,
     );
-
-    // 연락처는 이 기업의 오퍼를 수락한 지원자 것만 DB에서 읽는다.
-    const contacts = await this.prisma.candidate.findMany({
-      where: {
-        id: { in: offers.map((offer) => offer.candidate.id) },
-        offers: { some: { companyId, status: OfferStatus.ACCEPTED } },
-      },
-      select: { id: true, contactEmail: true },
-    });
-    const emailOf = new Map(contacts.map((c) => [c.id, c.contactEmail]));
+    const counts = { ACCEPTED: accepted, WAITING: waiting, CLOSED: closed };
+    const total = group ? counts[group] : accepted + waiting + closed;
+    const emailOf = await this.contactsOf(
+      companyId,
+      offers.map((offer) => offer.candidate.id),
+    );
 
     const items = offers.map((offer) => ({
       ...withExpiry(offer),
       contactEmail: emailOf.get(offer.candidate.id) ?? null,
     }));
-    return { items, total, page, pageSize };
+    return { items, total, counts, page, pageSize };
+  }
+
+  /** 기업이 이 카드들에 보낸 오퍼. 수락했으면 연락처도 함께 준다. */
+  async findByCards(companyId: string, candidateIds: string[]) {
+    const [offers, emailOf] = await Promise.all([
+      this.prisma.offer.findMany({
+        where: { companyId, candidateId: { in: candidateIds } },
+        select: { candidateId: true, status: true, expiresAt: true },
+      }),
+      this.contactsOf(companyId, candidateIds),
+    ]);
+    return new Map(
+      offers.map(({ candidateId, ...offer }) => [
+        candidateId,
+        {
+          ...withExpiry(offer),
+          contactEmail: emailOf.get(candidateId) ?? null,
+        },
+      ]),
+    );
+  }
+
+  /** 연락처는 이 기업의 오퍼를 수락한 지원자 것만 DB에서 읽는다. */
+  private async contactsOf(companyId: string, candidateIds: string[]) {
+    const contacts = await this.prisma.candidate.findMany({
+      where: {
+        id: { in: candidateIds },
+        offers: { some: { companyId, status: OfferStatus.ACCEPTED } },
+      },
+      select: { id: true, contactEmail: true },
+    });
+    return new Map(contacts.map((c) => [c.id, c.contactEmail]));
   }
 
   async findReceived(userId: string, { page, pageSize }: PageDto) {

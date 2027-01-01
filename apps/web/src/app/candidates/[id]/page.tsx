@@ -5,6 +5,9 @@ import { cache, Suspense } from "react";
 import { Byline } from "@/components/byline";
 import { getCandidate, getCandidates } from "@/lib/api";
 import { JOB_ROLES, jobLabel, type JobRole } from "@/lib/job-role";
+import { BackToCards } from "../back-to-cards";
+import { CardStatesProvider } from "../card-states";
+import { SaveButton } from "../save-button";
 import { OfferBox } from "./offer-box";
 
 // 제목과 본문이 같은 카드를 쓰므로 한 요청 안에서는 한 번만 부른다.
@@ -27,21 +30,7 @@ export default function CandidatePage({
 }: PageProps<"/candidates/[id]">) {
   return (
     <>
-      <Link
-        href="/candidates"
-        className="-ml-2 inline-flex h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-base font-[550] text-muted hover:bg-face hover:text-ink"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="size-6 fill-none stroke-current stroke-2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m14.5 6-6 6 6 6" />
-        </svg>
-        목록으로
-      </Link>
+      <BackToCards />
       <Suspense fallback={<Skeleton />}>
         <Candidate params={params} />
       </Suspense>
@@ -149,7 +138,15 @@ async function Candidate({
           aria-label="오퍼"
           className="self-start [@media(min-width:64rem)_and_(min-height:1080px)]:sticky [@media(min-width:64rem)_and_(min-height:1080px)]:top-[92px]"
         >
-          <OfferBox candidateId={candidate.id} />
+          <CardStatesProvider ids={[candidate.id]}>
+            <OfferBox candidateId={candidate.id} />
+            <SaveButton
+              id={candidate.id}
+              name={candidate.displayName}
+              withText
+              className="mt-3 w-full bg-face text-base font-[650]"
+            />
+          </CardStatesProvider>
           <p className="mt-5 px-1 text-base text-muted first:mt-0">
             연락처는 오퍼를 수락한 기업에만 공개돼요.
           </p>

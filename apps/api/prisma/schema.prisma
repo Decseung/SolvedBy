@@ -51,6 +51,7 @@ model Candidate {
   cases        ProblemCase[]
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers       Offer[]
+  savedBy      SavedCard[]
 
   @@index([isPublished, createdAt])
 }
@@ -156,7 +157,20 @@ model Company {
   website      String?
   user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers       Offer[]
+  savedCards   SavedCard[]
   verification CompanyVerification?
+}
+
+/// 기업이 나중에 다시 보려고 저장한 카드. 지원자에게는 알리지 않는다
+model SavedCard {
+  companyId   String    @db.Uuid
+  candidateId String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, candidateId])
+  @@index([candidateId])
 }
 
 enum VerificationStatus {

@@ -7,10 +7,11 @@ import { api } from "@/lib/client-api";
 import { type SessionUser, useSession } from "@/lib/session";
 import { destination, safeNext } from "./destination";
 import {
-  AgeField,
   CompanyField,
+  ConsentField,
   inputClass,
   linkClass,
+  NO_CONSENT,
   RoleField,
   submitClass,
   titleClass,
@@ -73,7 +74,7 @@ export function Fields({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
-  const [isOver14, setIsOver14] = useState(false);
+  const [consent, setConsent] = useState(NO_CONSENT);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const emailRef = useRef<HTMLInputElement>(null);
@@ -105,7 +106,7 @@ export function Fields({
         body: {
           email,
           password,
-          ...(signup && { role, isOver14 }),
+          ...(signup && { role, ...consent }),
           ...(signup && role === "COMPANY" && { companyName }),
         },
       });
@@ -219,7 +220,7 @@ export function Fields({
               {signup && role === "COMPANY" && (
                 <CompanyField value={companyName} onChange={setCompanyName} />
               )}
-              {signup && <AgeField checked={isOver14} onChange={setIsOver14} />}
+              {signup && <ConsentField value={consent} onChange={setConsent} />}
               {error && (
                 <p role="alert" className="text-base font-medium text-danger">
                   {error}

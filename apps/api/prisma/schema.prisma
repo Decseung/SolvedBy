@@ -88,6 +88,8 @@ model User {
   role           UserRole
   /// 기업 확인과 신고를 처리하는 운영자. API로는 바꿀 수 없고 npm run admin:grant로만 켠다
   isAdmin        Boolean         @default(false)
+  /// 이용약관에 동의한 시각. 약관이 생기기 전에 가입했으면 null
+  termsAgreedAt  DateTime?
   createdAt      DateTime        @default(now())
   company        Company?
   candidate      Candidate?

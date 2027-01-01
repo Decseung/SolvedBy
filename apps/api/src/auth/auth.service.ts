@@ -41,6 +41,8 @@ const accountType = ({
   companyName,
 }: Pick<AccountTypeDto, 'role' | 'companyName'>) => ({
   role,
+  // 동의하지 않은 요청은 DTO에서 이미 막혔다.
+  termsAgreedAt: new Date(),
   ...(role === UserRole.COMPANY &&
     companyName && { company: { create: { name: companyName } } }),
 });

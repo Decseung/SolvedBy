@@ -50,6 +50,7 @@ describe('계정 설정', () => {
         password: OLD,
         role,
         isOver14: true,
+        agreesToTerms: true,
         ...(role === 'COMPANY' && { companyName: '회사' }),
       }).expect(201),
     );

@@ -124,9 +124,14 @@ function LoginInfo({ user }: { user: SessionUser }) {
         </button>
       </div>
       {user.isAdmin && (
-        <Link href="/admin/companies" className={`${secondaryButton} mt-4`}>
-          기업 확인 처리하기
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/admin/companies" className={secondaryButton}>
+            기업 확인 처리하기
+          </Link>
+          <Link href="/admin/reports" className={secondaryButton}>
+            신고 처리하기
+          </Link>
+        </div>
       )}
       {error && (
         <div className="mt-3">

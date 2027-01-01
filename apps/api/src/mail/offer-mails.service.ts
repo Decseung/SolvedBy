@@ -10,6 +10,7 @@ import {
   MailStatus,
   OfferMailType,
   OfferStatus,
+  VerificationStatus,
 } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { errorCode } from './error-code.js';
@@ -107,7 +108,11 @@ export class OfferMailsService
             status: true,
             expiresAt: true,
             company: {
-              select: { name: true, user: { select: owner } },
+              select: {
+                name: true,
+                user: { select: owner },
+                verification: { select: { status: true } },
+              },
             },
             candidate: {
               select: {
@@ -131,10 +136,12 @@ export class OfferMailsService
     const { verifiedEmails } = (forCompany ? offer.company : offer.candidate)
       .user;
     const isVerified = verifiedEmails.some(({ email }) => email === to);
-    // 지원자가 이미 답했거나 기한이 지났으면 답해 달라는 메일은 필요 없다.
+    // 이미 답했거나 기한이 지났거나, 확인이 취소돼 수락할 수 없는 오퍼는 지원자에게 알리지 않는다.
     const isNeeded =
       forCompany ||
-      (offer.status === OfferStatus.PENDING && offer.expiresAt > now);
+      (offer.status === OfferStatus.PENDING &&
+        offer.expiresAt > now &&
+        offer.company.verification?.status === VerificationStatus.APPROVED);
     if (!to || !isVerified || !isNeeded) {
       return this.save(id, { status: MailStatus.SKIPPED });
     }

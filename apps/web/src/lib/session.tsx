@@ -35,7 +35,7 @@ export interface SessionUser {
   /** 카카오와 깃허브로 가입하면 없을 수 있다. */
   email: string | null;
   role: "CANDIDATE" | "COMPANY";
-  /** 기업 확인을 처리하는 운영자인지 */
+  /** 기업 확인과 신고를 처리하는 운영자인지 */
   isAdmin: boolean;
   company: CompanyInfo | null;
   /** 인증번호나 소셜 로그인으로 본인 것임을 확인한 이메일 */

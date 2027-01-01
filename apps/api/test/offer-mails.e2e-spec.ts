@@ -185,6 +185,18 @@ describe('오퍼 알림 메일', () => {
     expect((await mail('RECEIVED')).status).toBe('SKIPPED');
   });
 
+  it('기업 확인이 취소되면 답해 달라고 알리지 않는다', async () => {
+    const { mail } = await newOffer();
+    await sendAll();
+    await prisma.companyVerification.updateMany({
+      where: { workEmail: `company@${domain}` },
+      data: { status: 'REJECTED' },
+    });
+    await sendAll(at(12 * DAY));
+    expect(sent).toHaveLength(1);
+    expect((await mail('REMINDER')).status).toBe('SKIPPED');
+  });
+
   it.each([
     [true, '하늘님이 오퍼를 수락했어요'],
     [false, '하늘님이 오퍼를 거절했어요'],

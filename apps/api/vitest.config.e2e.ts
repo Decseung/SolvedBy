@@ -10,6 +10,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // 비밀번호 해시는 일부러 무거워서, 컴퓨터가 바쁘면 기본값 5초를 넘기도 한다.
+    testTimeout: 20_000,
     root: './',
     include: ['**/*.e2e-spec.ts'],
     globalSetup: './test/global-setup.ts',

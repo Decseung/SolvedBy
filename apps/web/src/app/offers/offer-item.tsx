@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Byline } from "@/components/byline";
+import { CompanyAbout } from "@/components/company-about";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
+import { type OfferTerms, termList } from "@/lib/offer-terms";
+import type { CompanyInfo } from "@/lib/session";
 
-interface Offer {
+interface Offer extends OfferTerms {
   id: string;
   position: string;
   message: string;
@@ -17,7 +20,7 @@ interface Offer {
 }
 
 export interface ReceivedOffer extends Offer {
-  company: { name: string };
+  company: Omit<CompanyInfo, "id">;
 }
 
 export interface SentOffer extends Offer {
@@ -92,6 +95,32 @@ function DaysLeft({ offer, now }: { offer: Offer; now: number }) {
   );
 }
 
+/** 수락할지 정할 때 가장 먼저 보는 조건. 급여만 크게 보여준다. */
+function Terms({ offer }: { offer: Offer }) {
+  const terms = termList(offer);
+  if (terms.length === 0) return null;
+  return (
+    <dl
+      className={`mt-4 grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl px-4 py-3.5 sm:px-5 ${offer.status === "PENDING" ? "bg-face" : "bg-white"}`}
+    >
+      {terms.map(({ label, text }) => (
+        <div key={label} className={label === "급여" ? "col-span-2" : ""}>
+          <dt className="text-base text-muted">{label}</dt>
+          <dd
+            className={
+              label === "급여"
+                ? "text-xl font-bold tracking-[-0.03em] tabular-nums"
+                : "font-semibold"
+            }
+          >
+            {text}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const panel = "rounded-[28px] p-5 sm:p-7";
 
 export function ReceivedOfferItem({
@@ -152,7 +181,14 @@ export function ReceivedOfferItem({
         </div>
         <Badge offer={offer} now={now} />
       </div>
-      <p className="mt-3 whitespace-pre-line">{offer.message}</p>
+      <Terms offer={offer} />
+      <p className="mt-4 whitespace-pre-line">{offer.message}</p>
+      {offer.company.intro && (
+        <section className="mt-5 border-t border-line pt-4">
+          <h3 className="mb-1 font-bold">{offer.company.name} 소개</h3>
+          <CompanyAbout company={offer.company} />
+        </section>
+      )}
       <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 받음
       </p>
@@ -269,7 +305,12 @@ export function SentOfferItem({
         </Link>
       </h2>
       <p className="mt-3 font-semibold">{offer.position}</p>
-      <p className="mt-0.5 whitespace-pre-line">{offer.message}</p>
+      <p className="text-base text-muted">
+        {termList(offer)
+          .map(({ text }) => text)
+          .join(" · ")}
+      </p>
+      <p className="mt-2 whitespace-pre-line">{offer.message}</p>
       <p className="mt-3 text-base text-muted">
         {formatDay(offer.createdAt)}에 보냄
       </p>

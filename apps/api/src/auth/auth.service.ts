@@ -22,7 +22,15 @@ const publicUser = {
   id: true,
   email: true,
   role: true,
-  company: { select: { id: true, name: true } },
+  company: {
+    select: {
+      id: true,
+      name: true,
+      intro: true,
+      location: true,
+      website: true,
+    },
+  },
   verifiedEmails: { select: { email: true } },
 } satisfies Prisma.UserSelect;
 

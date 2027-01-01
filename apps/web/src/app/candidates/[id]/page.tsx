@@ -147,7 +147,7 @@ async function Candidate({
         {/* 창이 낮으면 폼 아래쪽에 닿지 못하므로 따라오지 않게 한다. */}
         <aside
           aria-label="오퍼"
-          className="self-start [@media(min-width:64rem)_and_(min-height:760px)]:sticky [@media(min-width:64rem)_and_(min-height:760px)]:top-[92px]"
+          className="self-start [@media(min-width:64rem)_and_(min-height:1080px)]:sticky [@media(min-width:64rem)_and_(min-height:1080px)]:top-[92px]"
         >
           <OfferBox candidateId={candidate.id} />
           <p className="mt-5 px-1 text-base text-muted first:mt-0">

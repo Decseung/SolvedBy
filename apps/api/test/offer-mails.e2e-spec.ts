@@ -84,7 +84,7 @@ describe('오퍼 알림 메일', () => {
       data: {
         email: `company@${domain}`,
         role: 'COMPANY',
-        company: { create: { name: companyName } },
+        company: { create: { name: companyName, intro: '커피를 볶아요.' } },
         verifiedEmails: { create: { email: `company@${domain}` } },
       },
     });
@@ -111,6 +111,10 @@ describe('오퍼 알림 메일', () => {
       candidateId: candidate.candidate!.id,
       position,
       message: '비밀스러운 제안 내용이에요.',
+      employmentType: 'PART_TIME',
+      workplace: '부산 영도구',
+      salaryPeriod: 'HOUR',
+      salaryMin: 12_000,
     }).expect(201);
     const put = await client(candidate.id, 'CANDIDATE');
     const offerId = body.id as string;

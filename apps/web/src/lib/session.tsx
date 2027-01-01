@@ -13,12 +13,21 @@ import {
 } from "react";
 import { api, ApiError, onSessionExpired } from "./client-api";
 
+export interface CompanyInfo {
+  id: string;
+  name: string;
+  /** 적지 않았으면 오퍼를 보낼 수 없다. */
+  intro: string | null;
+  location: string | null;
+  website: string | null;
+}
+
 export interface SessionUser {
   id: string;
   /** 카카오와 깃허브로 가입하면 없을 수 있다. */
   email: string | null;
   role: "CANDIDATE" | "COMPANY";
-  company: { id: string; name: string } | null;
+  company: CompanyInfo | null;
   /** 인증번호나 소셜 로그인으로 본인 것임을 확인한 이메일 */
   verifiedEmails: string[];
 }

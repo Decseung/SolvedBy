@@ -1,5 +1,17 @@
-import { IsString, IsUUID, Length } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 import { Trim } from '../../common/trim.decorator.js';
+import { EmploymentType, SalaryPeriod } from '../../generated/prisma/enums.js';
+
+const MAX_SALARY = 1_000_000_000;
 
 export class SendOfferDto {
   @IsUUID()
@@ -14,4 +26,27 @@ export class SendOfferDto {
   @IsString()
   @Length(10, 2000)
   message: string;
+
+  @IsEnum(EmploymentType)
+  employmentType: EmploymentType;
+
+  @Trim()
+  @IsString()
+  @Length(1, 50)
+  workplace: string;
+
+  @IsEnum(SalaryPeriod)
+  salaryPeriod: SalaryPeriod;
+
+  /** 원 단위 */
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SALARY)
+  salaryMin: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SALARY)
+  salaryMax?: number | null;
 }

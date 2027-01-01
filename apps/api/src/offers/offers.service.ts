@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -20,11 +21,21 @@ const offerFields = {
   id: true,
   position: true,
   message: true,
+  employmentType: true,
+  workplace: true,
+  salaryPeriod: true,
+  salaryMin: true,
+  salaryMax: true,
   status: true,
   createdAt: true,
   expiresAt: true,
   respondedAt: true,
 } satisfies Prisma.OfferSelect;
+
+/** 지원자가 수락할지 정할 때 보는 회사 정보 */
+const companyInfo = {
+  select: { name: true, intro: true, location: true, website: true },
+} satisfies Prisma.CompanyDefaultArgs;
 
 // 답하지 않은 채 기한이 지났으면 EXPIRED로 보여준다.
 const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
@@ -41,8 +52,19 @@ const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
 export class OffersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async send(userId: string, { candidateId, position, message }: SendOfferDto) {
-    const companyId = await this.companyIdOf(userId);
+  async send(userId: string, { candidateId, ...content }: SendOfferDto) {
+    const { salaryMin, salaryMax } = content;
+    if (salaryMax != null && salaryMax < salaryMin) {
+      throw new BadRequestException(
+        '급여의 최대 금액이 최소 금액보다 작습니다.',
+      );
+    }
+    const { id: companyId, intro } = await this.companyOf(userId);
+    if (!intro) {
+      throw new ForbiddenException(
+        '회사 소개를 적어야 오퍼를 보낼 수 있습니다.',
+      );
+    }
     // 지원자의 답을 메일로 알려야 하므로 로그인 이메일이 본인 것인지 먼저 확인한다.
     const { email, verifiedEmails } = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
@@ -67,8 +89,7 @@ export class OffersService {
         data: {
           companyId,
           candidateId,
-          position,
-          message,
+          ...content,
           expiresAt: new Date(expiresAt),
           mails: {
             create: [
@@ -91,7 +112,7 @@ export class OffersService {
   }
 
   async findSent(userId: string, { page, pageSize }: PageDto) {
-    const companyId = await this.companyIdOf(userId);
+    const { id: companyId } = await this.companyOf(userId);
     const where = { companyId };
     const [offers, total] = await this.prisma.$transaction([
       this.prisma.offer.findMany({
@@ -131,7 +152,7 @@ export class OffersService {
     const [offers, total] = await this.prisma.$transaction([
       this.prisma.offer.findMany({
         where,
-        select: { ...offerFields, company: { select: { name: true } } },
+        select: { ...offerFields, company: companyInfo },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -163,7 +184,7 @@ export class OffersService {
 
     const offer = await this.prisma.offer.findFirst({
       where: mine,
-      select: { ...offerFields, company: { select: { name: true } } },
+      select: { ...offerFields, company: companyInfo },
     });
     if (!offer) throw new NotFoundException('오퍼를 찾을 수 없습니다.');
     if (count === 0) {
@@ -172,12 +193,12 @@ export class OffersService {
     return offer;
   }
 
-  private async companyIdOf(userId: string) {
+  private async companyOf(userId: string) {
     const company = await this.prisma.company.findUnique({
       where: { userId },
-      select: { id: true },
+      select: { id: true, intro: true },
     });
     if (!company) throw new ForbiddenException('기업 정보가 없습니다.');
-    return company.id;
+    return company;
   }
 }

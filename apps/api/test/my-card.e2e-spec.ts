@@ -46,7 +46,12 @@ describe('내 카드', () => {
 
   async function loginAs(role: UserRole = 'CANDIDATE') {
     const user = await prisma.user.create({
-      data: { email: `${randomUUID()}@${domain}`, passwordHash: 'x', role },
+      data: {
+        email: `${randomUUID()}@${domain}`,
+        passwordHash: 'x',
+        role,
+        verifiedEmails: { create: { email: card.contactEmail } },
+      },
     });
     const token = await app
       .get(JwtService, { strict: false })
@@ -89,6 +94,26 @@ describe('내 카드', () => {
 
     await me.put('/publication', { isPublished: false }).expect(200);
     await publicCard(draft.id).expect(404);
+  });
+
+  it('인증하지 않은 이메일로는 공개할 수 없고, 공개 중에 바꿀 수도 없다', async () => {
+    const me = await loginAs();
+    const other = { ...card, contactEmail: 'Someone@example.com' };
+    await me.put('', other).expect(200);
+    await me.post('/cases', problemCase).expect(201);
+    await me.put('/publication', { isPublished: true }).expect(409);
+
+    await me
+      .put('', { ...card, contactEmail: 'PRIVATE@example.com' })
+      .expect(200);
+    await me.put('/publication', { isPublished: true }).expect(200);
+    await me.put('', other).expect(409);
+    const { body } = await me.get().expect(200);
+    expect(body).toMatchObject({
+      contactEmail: card.contactEmail,
+      isPublished: true,
+    });
+    await me.put('', { ...card, headline: '다른 내용' }).expect(200);
   });
 
   it('다시 저장하면 카드가 늘지 않고 수정된다', async () => {

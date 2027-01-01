@@ -96,12 +96,12 @@ async function toError(res: Response) {
 }
 
 function toMessage(status: number, message: unknown) {
+  // 직접 쓴 안내는 한글이다. 검증 오류는 영어이거나 배열이라서 그대로 보여주지 않는다.
+  if (typeof message === "string" && /[가-힣]/.test(message)) return message;
   if (status === 429)
     return "요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.";
   if (status >= 500)
     return "서버에 문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.";
-  // 검증 오류는 영어이거나 배열이라서 그대로 보여주지 않는다.
-  if (typeof message === "string" && /[가-힣]/.test(message)) return message;
   if (status === 400) return "입력한 내용을 확인해 주세요.";
   return "요청을 처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
 }

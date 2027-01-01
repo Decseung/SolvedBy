@@ -33,7 +33,7 @@ export class MailSender {
       : null;
     if (!url) {
       new Logger(MailSender.name).warn(
-        'SMTP_URL이 없어 알림 메일을 보내지 않습니다.',
+        'SMTP_URL이 없어 알림 메일과 인증번호를 보내지 않습니다.',
       );
     }
   }

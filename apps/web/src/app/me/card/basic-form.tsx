@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
+import { EmailVerification } from "@/components/email-verification";
 import { api } from "@/lib/client-api";
 import { JOB_DETAILS, JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { isVerifiedEmail, useSession } from "@/lib/session";
 import {
   ErrorText,
   inputClass,
@@ -13,6 +15,8 @@ import {
 } from "./form";
 import type { BasicValues, MyCard } from "./types";
 
+/** 인증번호를 보내 볼 만큼 다 적었는지만 본다. 정확한 검사는 서버가 한다. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_SKILLS = 10;
 const MAX_SKILL_LENGTH = 50;
 
@@ -42,6 +46,9 @@ export function BasicForm({
   const id = useId();
   const { busy, error, setError, run } = useAction();
   const [saved, setSaved] = useState(false);
+  const { user } = useSession();
+  const email = values.contactEmail.trim();
+  const verified = isVerifiedEmail(user, email);
   const skills = parseSkills(values.skills);
   const details = values.jobRole
     ? Object.entries(JOB_DETAILS[values.jobRole])
@@ -77,7 +84,7 @@ export function BasicForm({
           jobDetail: values.jobDetail || null,
           headline,
           skills,
-          contactEmail: values.contactEmail.trim(),
+          contactEmail: email,
         },
       });
       onSaved(card);
@@ -167,16 +174,29 @@ export function BasicForm({
           hint={`쉼표로 구분, ${skills.length}/${MAX_SKILLS}개`}
           required={false}
         />
-        <TextField
-          label="연락받을 이메일"
-          type="email"
-          autoComplete="email"
-          value={values.contactEmail}
-          onChange={(contactEmail) => set({ contactEmail })}
-          max={254}
-          placeholder="name@example.com"
-          hint="내가 수락한 기업에만 보여요"
-        />
+        <div>
+          <TextField
+            label="연락받을 이메일"
+            type="email"
+            autoComplete="email"
+            value={values.contactEmail}
+            onChange={(contactEmail) => set({ contactEmail })}
+            max={254}
+            placeholder="name@example.com"
+            hint="내가 수락한 기업에만 보여요"
+          />
+          <p
+            role="status"
+            className="mt-2 text-base font-semibold text-brand empty:hidden"
+          >
+            {verified ? "인증한 이메일이에요." : ""}
+          </p>
+          {!verified && EMAIL.test(email) && (
+            <div className="mt-3">
+              <EmailVerification key={email} email={email} />
+            </div>
+          )}
+        </div>
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button className={main ? primaryButton : secondaryButton}>

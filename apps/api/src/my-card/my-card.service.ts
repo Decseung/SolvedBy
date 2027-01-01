@@ -11,6 +11,12 @@ import { SaveCaseDto } from './dto/save-case.dto.js';
 
 const MAX_CASES = 10;
 
+interface LockedCard {
+  id: string;
+  isPublished: boolean;
+  contactEmail: string;
+}
+
 @Injectable()
 export class MyCardService {
   constructor(private readonly prisma: PrismaService) {}
@@ -37,11 +43,24 @@ export class MyCardService {
       jobDetail: dto.jobDetail ?? null,
       skillKeys: toSkillKeys(dto.skills),
     };
-    await this.prisma.candidate.upsert({
-      where: { userId },
-      create: { ...data, userId },
-      update: data,
-      select: { id: true },
+    await this.prisma.$transaction(async (tx) => {
+      const card = await this.lockCard(tx, userId);
+      // 공개 중인 카드의 연락처는 언제나 인증된 이메일이어야 한다.
+      if (
+        card?.isPublished &&
+        card.contactEmail !== dto.contactEmail &&
+        !(await this.isVerified(tx, userId, dto.contactEmail))
+      ) {
+        throw new ConflictException(
+          '공개 중에는 인증한 이메일로만 바꿀 수 있습니다.',
+        );
+      }
+      await tx.candidate.upsert({
+        where: { userId },
+        create: { ...data, userId },
+        update: data,
+        select: { id: true },
+      });
     });
     return this.find(userId);
   }
@@ -50,6 +69,12 @@ export class MyCardService {
     await this.withLockedCard(userId, async (tx, card) => {
       if (isPublished && (await this.countCases(tx, card.id)) === 0) {
         throw new ConflictException('경험을 하나 이상 작성해 주세요.');
+      }
+      if (
+        isPublished &&
+        !(await this.isVerified(tx, userId, card.contactEmail))
+      ) {
+        throw new ConflictException('연락받을 이메일을 먼저 인증해 주세요.');
       }
       await tx.candidate.update({
         where: { id: card.id },
@@ -113,18 +138,28 @@ export class MyCardService {
    */
   private withLockedCard(
     userId: string,
-    work: (
-      tx: Prisma.TransactionClient,
-      card: { id: string; isPublished: boolean },
-    ) => Promise<void>,
+    work: (tx: Prisma.TransactionClient, card: LockedCard) => Promise<void>,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const [card] = await tx.$queryRaw<
-        { id: string; isPublished: boolean }[]
-      >`SELECT "id", "isPublished" FROM "Candidate" WHERE "userId" = ${userId}::uuid FOR UPDATE`;
+      const card = await this.lockCard(tx, userId);
       if (!card) throw new NotFoundException('아직 작성한 카드가 없습니다.');
       await work(tx, card);
     });
+  }
+
+  private async lockCard(tx: Prisma.TransactionClient, userId: string) {
+    const [card] = await tx.$queryRaw<(LockedCard | undefined)[]>`
+      SELECT "id", "isPublished", "contactEmail" FROM "Candidate"
+      WHERE "userId" = ${userId}::uuid FOR UPDATE`;
+    return card;
+  }
+
+  private async isVerified(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    email: string,
+  ) {
+    return (await tx.verifiedEmail.count({ where: { userId, email } })) > 0;
   }
 
   private countCases(tx: Prisma.TransactionClient, candidateId: string) {

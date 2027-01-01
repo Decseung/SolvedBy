@@ -1,4 +1,5 @@
 import { OfferMailType, OfferStatus } from '../generated/prisma/enums.js';
+import { escapeHtml, mailLayout } from './mail-layout.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -17,15 +18,6 @@ const formatDay = (date: Date) =>
     month: 'long',
     day: 'numeric',
   }).format(date);
-
-const escapeHtml = (text: string) =>
-  text.replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        char
-      ]!,
-  );
 
 function write(offer: OfferMailData, now: Date) {
   const { type, status, companyName, candidateName } = offer;
@@ -66,32 +58,14 @@ function write(offer: OfferMailData, now: Date) {
 export function offerMail(offer: OfferMailData, webOrigin: string, now: Date) {
   const { subject, body, button } = write(offer, now);
   const url = new URL('/offers', webOrigin).toString();
-  // 메일 앱은 CSS 파일이나 flex를 지원하지 않는 곳이 많아서 표와 style 속성만 쓴다.
-  const html = `<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>${escapeHtml(subject)}</title>
-</head>
-<body style="margin:0;background:#fff1e6">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff1e6">
-<tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:24px;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#14181c;word-break:keep-all;overflow-wrap:anywhere">
-<tr><td style="padding:32px 28px">
-<p style="margin:0;font-size:16px;font-weight:700;color:#0c5b45">SolvedBy</p>
-<h1 style="margin:20px 0 0;font-size:24px;line-height:1.4">${escapeHtml(subject)}</h1>
-<p style="margin:16px 0 0;font-size:17px;line-height:1.6;font-weight:600">${escapeHtml(offer.position)}</p>
+  const html = mailLayout(
+    subject,
+    `<p style="margin:16px 0 0;font-size:17px;line-height:1.6;font-weight:600">${escapeHtml(offer.position)}</p>
 <p style="margin:4px 0 0;font-size:16px;line-height:1.6;color:#535b64">${escapeHtml(body)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:#084232;border-radius:12px">
 <a href="${escapeHtml(url)}" style="display:inline-block;padding:15px 24px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">${button}</a>
-</td></tr></table>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>`;
+</td></tr></table>`,
+  );
   const text = `${subject}\n\n${offer.position}\n${body}\n\n${button}: ${url}\n`;
   return { subject, text, html };
 }

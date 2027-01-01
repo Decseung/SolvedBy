@@ -187,6 +187,14 @@ const samples = [
   },
 ];
 
+/** 가상 주소라 인증번호를 받을 수 없어서 이미 인증한 것으로 넣는다. */
+const verify = (userId: string, email: string) =>
+  prisma.verifiedEmail.upsert({
+    where: { userId_email: { userId, email } },
+    update: {},
+    create: { userId, email },
+  });
+
 const passwordHash = await argon2.hash(SAMPLE_PASSWORD);
 
 for (const { key, case: problemCase, ...card } of samples) {
@@ -194,7 +202,7 @@ for (const { key, case: problemCase, ...card } of samples) {
   const id = `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
   const contactEmail = `sample-${key}@example.com`;
   const data = { ...card, contactEmail, skillKeys: toSkillKeys(card.skills) };
-  await prisma.candidate.upsert({
+  const { userId } = await prisma.candidate.upsert({
     where: { id },
     update: { ...data, cases: { deleteMany: {}, create: problemCase } },
     create: {
@@ -209,9 +217,10 @@ for (const { key, case: problemCase, ...card } of samples) {
       },
     },
   });
+  await verify(userId, contactEmail);
 }
 
-await prisma.user.upsert({
+const company = await prisma.user.upsert({
   where: { email: 'sample-company@example.com' },
   update: {},
   create: {
@@ -221,5 +230,6 @@ await prisma.user.upsert({
     company: { create: { name: '샘플 회사' } },
   },
 });
+await verify(company.id, 'sample-company@example.com');
 await prisma.$disconnect();
 console.log(`샘플 지원자 ${samples.length}명과 샘플 기업 준비 완료`);

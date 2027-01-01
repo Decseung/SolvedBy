@@ -22,7 +22,16 @@ const publicUser = {
   email: true,
   role: true,
   company: { select: { id: true, name: true } },
+  verifiedEmails: { select: { email: true } },
 } satisfies Prisma.UserSelect;
+
+const toPublicUser = ({
+  verifiedEmails,
+  ...user
+}: Prisma.UserGetPayload<{ select: typeof publicUser }>) => ({
+  ...user,
+  verifiedEmails: verifiedEmails.map(({ email }) => email),
+});
 
 const hashToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -50,7 +59,10 @@ export class AuthService {
         data: { email, passwordHash, ...accountType({ role, companyName }) },
         select: publicUser,
       });
-      return { user, tokens: await this.startSession(user) };
+      return {
+        user: toPublicUser(user),
+        tokens: await this.startSession(user),
+      };
     } catch (error) {
       // 먼저 조회하지 않고 DB의 unique 제약에 맡겨야 동시에 가입해도 안전하다.
       if (isUniqueViolation(error)) {
@@ -75,7 +87,10 @@ export class AuthService {
       );
     }
     const { passwordHash: _, ...user } = found;
-    return { user, tokens: await this.startSession(user) };
+    return {
+      user: toPublicUser(user),
+      tokens: await this.startSession(user),
+    };
   }
 
   /** 이미 연결된 소셜 계정이면 로그인시키고, 처음 온 계정이면 null */
@@ -103,10 +118,15 @@ export class AuthService {
           email,
           ...accountType(type),
           oauthAccounts: { create: { provider, providerAccountId } },
+          // provider가 확인한 주소만 넘어오므로 인증번호를 다시 묻지 않는다.
+          ...(email && { verifiedEmails: { create: { email } } }),
         },
         select: publicUser,
       });
-      return { user, tokens: await this.startSession(user) };
+      return {
+        user: toPublicUser(user),
+        tokens: await this.startSession(user),
+      };
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       throw new ConflictException(
@@ -169,7 +189,7 @@ export class AuthService {
       select: publicUser,
     });
     if (!user) throw new UnauthorizedException('로그인이 필요합니다.');
-    return user;
+    return toPublicUser(user);
   }
 
   private async startSession(user: AuthUser): Promise<SessionTokens> {

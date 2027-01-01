@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { EmailVerification } from "@/components/email-verification";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
-import { useSession } from "@/lib/session";
+import { isVerifiedEmail, useSession } from "@/lib/session";
 
 const box = "rounded-[28px] p-6 md:p-8";
 const floating = `${box} bg-white shadow-lift`;
@@ -55,9 +56,42 @@ export function OfferBox({ candidateId }: { candidateId: string }) {
     );
   }
   if (user.role !== "COMPANY") return null;
+  if (!user.email || !isVerifiedEmail(user, user.email)) {
+    return <VerifyFirst key={user.id} loginEmail={user.email} />;
+  }
   // 다른 카드나 다른 계정에 입력과 결과가 남지 않게 한다.
   return (
     <OfferForm key={`${user.id}:${candidateId}`} candidateId={candidateId} />
+  );
+}
+
+/** 답을 알릴 이메일이 확인되지 않은 기업은 인증부터 한다. */
+function VerifyFirst({ loginEmail }: { loginEmail: string | null }) {
+  const [value, setValue] = useState(loginEmail ?? "");
+  const email = value.trim();
+  return (
+    <section aria-labelledby="offer-title" className={floating}>
+      <h2 id="offer-title" className={heading}>
+        이메일을 인증해 주세요
+      </h2>
+      <p id="offer-email-hint" className="mt-2 mb-6 text-base text-muted">
+        지원자가 답하면 이 이메일로 알려드려요. 로그인 이메일로도 써요.
+      </p>
+      <label htmlFor="offer-email" className="text-base font-[650]">
+        이메일
+      </label>
+      <input
+        id="offer-email"
+        type="email"
+        autoComplete="email"
+        maxLength={254}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        aria-describedby="offer-email-hint"
+        className={`mb-4 h-[52px] ${field}`}
+      />
+      <EmailVerification key={email} email={email} main />
+    </section>
   );
 }
 

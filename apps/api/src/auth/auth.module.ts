@@ -12,6 +12,9 @@ import { ACCESS_TTL_SECONDS } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { MailModule } from '../mail/mail.module.js';
+import { EmailCodesController } from './email-codes/email-codes.controller.js';
+import { EmailCodesService } from './email-codes/email-codes.service.js';
 import { OAuthClient } from './oauth/oauth-client.js';
 import { OAUTH_PROVIDERS, oauthProviders } from './oauth/oauth-providers.js';
 import { OAuthRedirects } from './oauth/oauth-redirects.js';
@@ -22,6 +25,7 @@ import { RolesGuard } from './roles.guard.js';
 
 @Module({
   imports: [
+    MailModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -31,12 +35,13 @@ import { RolesGuard } from './roles.guard.js';
       }),
     }),
   ],
-  controllers: [AuthController, OAuthController],
+  controllers: [AuthController, EmailCodesController, OAuthController],
   // 모든 API는 기본적으로 로그인이 필요하고, @Public()을 붙인 곳만 열린다.
   // 적은 순서대로 실행된다: 누구인지 확인한 다음 역할을 검사한다.
   providers: [
     AuthService,
     AuthCookies,
+    EmailCodesService,
     OAuthService,
     OAuthClient,
     OAuthTokens,

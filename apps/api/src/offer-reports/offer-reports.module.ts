@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CompanyVerificationModule } from '../company-verification/company-verification.module.js';
+import { ModerationModule } from '../moderation/moderation.module.js';
 import {
   AdminReportsController,
   OfferReportsController,
@@ -7,7 +8,7 @@ import {
 import { OfferReportsService } from './offer-reports.service.js';
 
 @Module({
-  imports: [CompanyVerificationModule],
+  imports: [CompanyVerificationModule, ModerationModule],
   controllers: [OfferReportsController, AdminReportsController],
   providers: [OfferReportsService],
 })

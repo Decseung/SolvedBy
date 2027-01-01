@@ -26,6 +26,8 @@ export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 interface ListProps<T> {
   /** 목록 API의 주소 */
   path: string;
+  /** 누른 탭을 API에 넘기는 이름 */
+  param?: string;
   empty: string;
   unit: string;
   /** 내용이 바뀌면 달라지는 값. 새로 그려서 적던 이유를 비운다. */
@@ -77,6 +79,7 @@ export function ReviewScreen<T>({
 function List<T>({
   status,
   path,
+  param = "status",
   empty,
   unit,
   keyOf,
@@ -90,7 +93,7 @@ function List<T>({
   useEffect(() => {
     const controller = new AbortController();
     api<{ items: T[]; total: number }>(
-      `${path}?status=${status}&page=${page}&pageSize=${PAGE_SIZE}`,
+      `${path}?${param}=${status}&page=${page}&pageSize=${PAGE_SIZE}`,
       { signal: controller.signal },
     )
       .then((found) => {
@@ -104,7 +107,7 @@ function List<T>({
         if (!controller.signal.aborted) setError(errorMessage(cause));
       });
     return () => controller.abort();
-  }, [path, status, page, version]);
+  }, [path, param, status, page, version]);
 
   const reload = () => setVersion((current) => current + 1);
 
@@ -186,7 +189,7 @@ export function ReviewError({
   );
 }
 
-/** 기업에 보여줄 이유를 적고 돌려보내거나 확인을 취소한다. */
+/** 상대에게 보여줄 이유를 적고 돌려보내거나 조치한다. */
 export function ReasonForm({
   label,
   hint,

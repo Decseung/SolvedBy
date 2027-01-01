@@ -197,6 +197,28 @@ describe('오퍼 알림 메일', () => {
     expect((await mail('REMINDER')).status).toBe('SKIPPED');
   });
 
+  it.each(['오퍼를 내리면', '지원자를 정지하면'])(
+    '%s 답해 달라고 알리지 않는다',
+    async (action) => {
+      const { mail } = await newOffer();
+      await sendAll();
+      if (action === '오퍼를 내리면') {
+        await prisma.offer.updateMany({
+          where: { company: { user: { email: `company@${domain}` } } },
+          data: { removedAt: new Date() },
+        });
+      } else {
+        await prisma.user.update({
+          where: { email: `login@${domain}` },
+          data: { suspendedAt: new Date() },
+        });
+      }
+      await sendAll(at(12 * DAY));
+      expect(sent).toHaveLength(1);
+      expect((await mail('REMINDER')).status).toBe('SKIPPED');
+    },
+  );
+
   it.each([
     [true, '하늘님이 오퍼를 수락했어요'],
     [false, '하늘님이 오퍼를 거절했어요'],

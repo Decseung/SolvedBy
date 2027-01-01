@@ -53,6 +53,7 @@ const OFFER_MARKS = {
   PENDING: "답 기다리는 중",
   DECLINED: "거절",
   EXPIRED: "기한 지남",
+  REMOVED: "내려진 오퍼",
 };
 
 /** 이미 오퍼를 보낸 카드라면 어떻게 됐는지 보여준다. */

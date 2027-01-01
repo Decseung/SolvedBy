@@ -8,6 +8,7 @@ import { CompanyModule } from './company/company.module.js';
 import { CompanyVerificationModule } from './company-verification/company-verification.module.js';
 import { validateEnv } from './config/validate-env.js';
 import { MailModule } from './mail/mail.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
 import { MyCardModule } from './my-card/my-card.module.js';
 import { OfferReportsModule } from './offer-reports/offer-reports.module.js';
 import { OffersModule } from './offers/offers.module.js';
@@ -26,6 +27,7 @@ import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
     CompanyVerificationModule,
     OffersModule,
     OfferReportsModule,
+    ModerationModule,
     SavedCardsModule,
     MailModule,
   ],

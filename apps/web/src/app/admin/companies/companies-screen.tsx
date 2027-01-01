@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { primaryButton, secondaryButton, useAction } from "@/app/me/card/form";
+import {
+  plainButton,
+  primaryButton,
+  secondaryButton,
+  useAction,
+} from "@/app/me/card/form";
 import { CompanyAbout } from "@/components/company-about";
 import { api } from "@/lib/client-api";
 import type { CompanyInfo, Verification } from "@/lib/session";
@@ -24,6 +29,8 @@ interface Item extends Verification {
   sameNumber: string[];
   /** 문제없다고 본 것을 뺀, 받은 신고 수 */
   reportCount: number;
+  userId: string;
+  isSuspended: boolean;
   company: Pick<CompanyInfo, "name" | "intro" | "location" | "website">;
 }
 
@@ -56,7 +63,7 @@ export function CompaniesScreen() {
 
 function Company({ item, onReviewed }: { item: Item; onReviewed: () => void }) {
   const { busy, error, setError, run } = useAction();
-  const [rejecting, setRejecting] = useState(false);
+  const [asking, setAsking] = useState<"reject" | "suspend">();
   const { company, status } = item;
 
   const review = (body: { approve: boolean; reason?: string }) =>
@@ -64,6 +71,15 @@ function Company({ item, onReviewed }: { item: Item; onReviewed: () => void }) {
       await api(`/admin/company-verifications/${item.id}/review`, {
         method: "PUT",
         body: { ...body, submittedAt: item.submittedAt },
+      });
+      onReviewed();
+    });
+
+  const suspend = (reason: string) =>
+    run(async () => {
+      await api(`/admin/accounts/${item.userId}/suspension`, {
+        method: "PUT",
+        body: { reason },
       });
       onReviewed();
     });
@@ -126,17 +142,31 @@ function Company({ item, onReviewed }: { item: Item; onReviewed: () => void }) {
           {item.rejectReason}
         </p>
       )}
+      {item.isSuspended && (
+        <p className="mt-4 font-semibold text-danger">정지한 계정이에요.</p>
+      )}
       <ReviewError error={error} onReload={onReviewed} />
-      {status !== "REJECTED" &&
-        (rejecting ? (
+      {!item.isSuspended &&
+        (asking ? (
           <ReasonForm
-            label="돌려보내는 이유"
-            hint="기업에 그대로 보여요."
-            submit="돌려보내기"
+            key={asking}
+            label={
+              asking === "suspend" ? "계정을 정지하는 이유" : "돌려보내는 이유"
+            }
+            hint={
+              asking === "suspend"
+                ? "기업에 그대로 보여요. 로그인할 수 없고 기업 확인도 취소돼요."
+                : "기업에 그대로 보여요."
+            }
+            submit={asking === "suspend" ? "계정 정지" : "돌려보내기"}
             busy={busy}
             setError={setError}
-            onSubmit={(reason) => void review({ approve: false, reason })}
-            onCancel={() => setRejecting(false)}
+            onSubmit={(reason) =>
+              void (asking === "suspend"
+                ? suspend(reason)
+                : review({ approve: false, reason }))
+            }
+            onCancel={() => setAsking(undefined)}
           />
         ) : (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -150,13 +180,23 @@ function Company({ item, onReviewed }: { item: Item; onReviewed: () => void }) {
                 {busy ? "저장하는 중…" : "승인"}
               </button>
             )}
+            {status !== "REJECTED" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setAsking("reject")}
+                className={secondaryButton}
+              >
+                {status === "APPROVED" ? "승인 취소" : "돌려보내기"}
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
-              onClick={() => setRejecting(true)}
-              className={secondaryButton}
+              onClick={() => setAsking("suspend")}
+              className={plainButton}
             >
-              {status === "APPROVED" ? "승인 취소" : "돌려보내기"}
+              계정 정지
             </button>
           </div>
         ))}

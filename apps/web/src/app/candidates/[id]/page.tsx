@@ -8,6 +8,7 @@ import { JOB_ROLES, jobLabel, type JobRole } from "@/lib/job-role";
 import { BackToCards } from "../back-to-cards";
 import { CardStatesProvider } from "../card-states";
 import { SaveButton } from "../save-button";
+import { ModerateCard } from "./moderate-card";
 import { OfferBox } from "./offer-box";
 
 // 제목과 본문이 같은 카드를 쓰므로 한 요청 안에서는 한 번만 부른다.
@@ -150,6 +151,7 @@ async function Candidate({
           <p className="mt-5 px-1 text-base text-muted first:mt-0">
             연락처는 오퍼를 수락한 기업에만 공개돼요.
           </p>
+          <ModerateCard key={candidate.id} id={candidate.id} />
         </aside>
       </div>
       <Suspense>

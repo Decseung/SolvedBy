@@ -4,6 +4,8 @@ import type { JobRole } from "@/lib/job-role";
 export interface MyCard extends CandidateDetail {
   contactEmail: string;
   isPublished: boolean;
+  /** 운영자가 내렸으면 그 이유. 풀어 줄 때까지 공개할 수 없다. */
+  removedReason: string | null;
 }
 
 export interface BasicValues {

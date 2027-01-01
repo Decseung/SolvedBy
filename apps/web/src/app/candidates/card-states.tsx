@@ -12,7 +12,7 @@ import { useSession } from "@/lib/session";
 
 /** 우리 회사가 이 카드에 보낸 오퍼 */
 export interface CardOffer {
-  status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REMOVED";
   /** 수락했을 때만 있다. */
   contactEmail: string | null;
 }

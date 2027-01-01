@@ -115,6 +115,8 @@ export class CompanyVerificationService {
           include: {
             company: {
               select: {
+                userId: true,
+                user: { select: { suspendedAt: true } },
                 name: true,
                 intro: true,
                 location: true,
@@ -151,18 +153,24 @@ export class CompanyVerificationService {
     const counts = await this.countReports(
       found.map(({ companyId }) => companyId),
     );
-    const items = found.map(({ companyId, ...item }) => ({
-      ...item,
-      reportCount: counts.get(companyId) ?? 0,
-      emailKind: emailKind(item.workEmail, item.company.website),
-      sameNumber: approved
-        .filter(
-          (other) =>
-            other.id !== item.id &&
-            other.businessNumber === item.businessNumber,
-        )
-        .map((other) => other.company.name),
-    }));
+    const items = found.map(({ companyId, company, ...item }) => {
+      const { userId, user, ...info } = company;
+      return {
+        ...item,
+        company: info,
+        userId,
+        isSuspended: user.suspendedAt !== null,
+        reportCount: counts.get(companyId) ?? 0,
+        emailKind: emailKind(item.workEmail, info.website),
+        sameNumber: approved
+          .filter(
+            (other) =>
+              other.id !== item.id &&
+              other.businessNumber === item.businessNumber,
+          )
+          .map((other) => other.company.name),
+      };
+    });
     return { items, total, page, pageSize };
   }
 
@@ -176,6 +184,8 @@ export class CompanyVerificationService {
         where: {
           id,
           submittedAt: new Date(submittedAt),
+          // 정지하는 순간 들어온 신청이 승인되지 않게 한다.
+          ...(approve && { company: { user: { suspendedAt: null } } }),
           // 승인한 뒤에도 문제가 보이면 돌려보낼 수 있다.
           status: {
             in: approve

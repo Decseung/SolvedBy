@@ -8,6 +8,7 @@ import { isUniqueViolation } from '../common/is-unique-violation.js';
 import { oneSnapshot } from '../common/one-snapshot.js';
 import { CompanyVerificationService } from '../company-verification/company-verification.service.js';
 import { ReportStatus } from '../generated/prisma/enums.js';
+import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   FindReportsDto,
@@ -20,6 +21,7 @@ export class OfferReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly verifications: CompanyVerificationService,
+    private readonly moderation: ModerationService,
   ) {}
 
   /** 처리가 끝난 뒤에 새로운 일이 생기면 같은 오퍼를 다시 신고할 수 있다. */
@@ -29,7 +31,7 @@ export class OfferReportsService {
     { reason, detail }: ReportOfferDto,
   ) {
     const offer = await this.prisma.offer.findFirst({
-      where: { id: offerId, candidate: { userId } },
+      where: { id: offerId, candidate: { userId }, removedAt: null },
       select: { id: true },
     });
     if (!offer) throw new NotFoundException('오퍼를 찾을 수 없습니다.');
@@ -85,6 +87,7 @@ export class OfferReportsService {
                 salaryMin: true,
                 salaryMax: true,
                 createdAt: true,
+                removedAt: true,
                 company: {
                   select: {
                     id: true,
@@ -92,6 +95,7 @@ export class OfferReportsService {
                     intro: true,
                     location: true,
                     website: true,
+                    user: { select: { suspendedAt: true } },
                     verification: { select: { status: true } },
                   },
                 },
@@ -115,31 +119,32 @@ export class OfferReportsService {
     const counts = await this.verifications.countReports(
       found.map(({ offer }) => offer.company.id),
     );
-    const items = found.map(({ offer: { company, ...offer }, ...report }) => {
-      const { id, verification, ...info } = company;
-      return {
-        ...report,
-        offer,
-        company: {
-          ...info,
-          verificationStatus: verification?.status ?? null,
-          reportCount: counts.get(id) ?? 0,
-        },
-      };
-    });
+    const items = found.map(
+      ({ offer: { company, removedAt, ...offer }, ...report }) => {
+        const { id, user, verification, ...info } = company;
+        return {
+          ...report,
+          offer: { ...offer, isRemoved: removedAt !== null },
+          company: {
+            ...info,
+            isSuspended: user.suspendedAt !== null,
+            verificationStatus: verification?.status ?? null,
+            reportCount: counts.get(id) ?? 0,
+          },
+        };
+      },
+    );
     return { items, total, page, pageSize };
   }
 
   async review(
     id: string,
-    { status, revokeReason, reportedAt }: ReviewReportDto,
+    { status, action, reason = '', reportedAt }: ReviewReportDto,
   ) {
-    if (status === ReportStatus.DISMISSED && revokeReason !== undefined) {
-      throw new BadRequestException(
-        '문제가 없는 신고로는 기업 확인을 취소할 수 없습니다.',
-      );
+    if (action && status === ReportStatus.DISMISSED) {
+      throw new BadRequestException('문제가 없는 신고로는 조치할 수 없습니다.');
     }
-    const revoked = await this.prisma.$transaction(async (tx) => {
+    const notify = await this.prisma.$transaction(async (tx) => {
       const [reviewed] = await tx.offerReport.updateManyAndReturn({
         where: {
           id,
@@ -147,7 +152,12 @@ export class OfferReportsService {
           reportedAt: new Date(reportedAt),
         },
         data: { status, reviewedAt: new Date() },
-        select: { offer: { select: { companyId: true } } },
+        select: {
+          offerId: true,
+          offer: {
+            select: { company: { select: { id: true, userId: true } } },
+          },
+        },
       });
       if (!reviewed) {
         throw (await tx.offerReport.count({ where: { id } }))
@@ -156,11 +166,24 @@ export class OfferReportsService {
             )
           : new NotFoundException('신고를 찾을 수 없습니다.');
       }
-      // 신고 처리와 확인 취소 중 하나만 저장되는 일이 없게 함께 바꾼다.
-      return revokeReason === undefined
-        ? null
-        : this.verifications.revoke(tx, reviewed.offer.companyId, revokeReason);
+      // 신고 처리와 조치 중 하나만 저장되는 일이 없게 함께 바꾼다.
+      const { company } = reviewed.offer;
+      if (action === 'REVOKE') {
+        const revoked = await this.verifications.revoke(tx, company.id, reason);
+        return revoked && (() => this.verifications.notify(revoked));
+      }
+      if (!action) return;
+      const removed = await this.moderation.takeDownOffer(
+        tx,
+        reviewed.offerId,
+        reason,
+      );
+      const notice =
+        action === 'SUSPEND'
+          ? await this.moderation.suspend(tx, company.userId, reason)
+          : removed;
+      return notice && (() => this.moderation.notify(notice));
     });
-    if (revoked) await this.verifications.notify(revoked);
+    await notify?.();
   }
 }

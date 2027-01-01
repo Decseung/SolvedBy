@@ -17,13 +17,16 @@ interface Offer extends OfferTerms {
   id: string;
   position: string;
   message: string;
-  status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REMOVED";
   createdAt: string;
   expiresAt: string;
   respondedAt: string | null;
 }
 
-export interface ReceivedOffer extends Offer {
+export interface ReceivedOffer extends Omit<Offer, "position" | "message"> {
+  /** 운영자가 내린 오퍼면 내용이 오지 않는다. */
+  position: string | null;
+  message: string | null;
   company: Omit<CompanyInfo, "id" | "verification"> & {
     /** 국세청과 운영자가 확인한 기업인지 */
     isVerified: boolean;
@@ -42,6 +45,8 @@ export interface SentOffer extends Offer {
     isPublished: boolean;
   };
   contactEmail: string | null;
+  /** 운영자가 내렸으면 그 이유 */
+  removedReason: string | null;
 }
 
 const day = new Intl.DateTimeFormat("ko-KR", {
@@ -73,7 +78,13 @@ const isUrgent = (expiresAt: string, now: number) =>
   new Date(expiresAt).getTime() - now < 3 * DAY;
 
 /** 오른쪽 위에서 상태를 한 단어로 알려준다. */
-function Badge({ offer, now }: { offer: Offer; now: number }) {
+function Badge({
+  offer,
+  now,
+}: {
+  offer: Pick<Offer, "status" | "expiresAt">;
+  now: number;
+}) {
   const [text, color] = {
     PENDING: [
       timeLeft(offer.expiresAt, now),
@@ -84,6 +95,7 @@ function Badge({ offer, now }: { offer: Offer; now: number }) {
     ACCEPTED: ["수락", "bg-peach text-ink"],
     DECLINED: ["거절", "bg-face-deep text-muted"],
     EXPIRED: ["기한 지남", "bg-face-deep text-muted"],
+    REMOVED: ["내려짐", "bg-face-deep text-muted"],
   }[offer.status];
   return (
     <span
@@ -95,7 +107,13 @@ function Badge({ offer, now }: { offer: Offer; now: number }) {
 }
 
 /** 답할 수 있는 날을 하루 한 칸으로 그린다. */
-function DaysLeft({ offer, now }: { offer: Offer; now: number }) {
+function DaysLeft({
+  offer,
+  now,
+}: {
+  offer: Pick<Offer, "createdAt" | "expiresAt">;
+  now: number;
+}) {
   const end = new Date(offer.expiresAt).getTime();
   const total = Math.round((end - new Date(offer.createdAt).getTime()) / DAY);
   const left = Math.ceil((end - now) / DAY);
@@ -112,7 +130,7 @@ function DaysLeft({ offer, now }: { offer: Offer; now: number }) {
 }
 
 /** 수락할지 정할 때 가장 먼저 보는 조건. 급여만 크게 보여준다. */
-function Terms({ offer }: { offer: Offer }) {
+function Terms({ offer }: { offer: OfferTerms & Pick<Offer, "status"> }) {
   const terms = termList(offer);
   if (terms.length === 0) return null;
   return (
@@ -209,6 +227,23 @@ export function ReceivedOfferItem({
     } finally {
       setSending(false);
     }
+  }
+
+  if (offer.status === "REMOVED") {
+    return (
+      <article className={`${panel} bg-face`}>
+        <div className="flex items-start justify-between gap-4">
+          <p className="min-w-0 font-semibold break-words">
+            {offer.company.name}
+          </p>
+          <Badge offer={offer} now={now} />
+        </div>
+        <p className="mt-2">운영자가 확인하고 내린 오퍼예요.</p>
+        <p className="mt-3 text-base text-muted">
+          {formatDay(offer.createdAt)}에 받음
+        </p>
+      </article>
+    );
   }
 
   return (
@@ -400,6 +435,12 @@ export function SentOfferItem({
             `답을 기다리는 중이에요. 기한은 ${formatDay(offer.expiresAt)}까지예요.`}
           {offer.status === "DECLINED" && "지원자가 거절했어요."}
           {offer.status === "EXPIRED" && "답 없이 기한이 지났어요."}
+          {offer.status === "REMOVED" && "운영자가 내린 오퍼예요."}
+        </p>
+      )}
+      {offer.removedReason && (
+        <p className="mt-1 break-words whitespace-pre-line">
+          이유: {offer.removedReason}
         </p>
       )}
     </article>

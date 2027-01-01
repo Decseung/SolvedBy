@@ -134,6 +134,11 @@ const SENT = {
     text: "한 사람에게는 한 번만 보낼 수 있어요.",
     group: "?group=closed",
   },
+  REMOVED: {
+    title: "운영자가 내린 오퍼예요",
+    text: "이유는 보낸 오퍼에서 볼 수 있어요.",
+    group: "?group=closed",
+  },
 };
 
 /** 이미 오퍼를 보낸 카드에서는 폼 대신 결과를 보여준다. */

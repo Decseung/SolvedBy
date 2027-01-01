@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCESS_COOKIE } from './auth.constants.js';
 import { IS_PUBLIC } from './auth.decorators.js';
 import type { AccessPayload, AuthRequest } from './auth.types.js';
@@ -15,6 +16,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext) {
@@ -32,9 +34,17 @@ export class AuthGuard implements CanActivate {
     try {
       const { sub, role } = await this.jwt.verifyAsync<AccessPayload>(token);
       request.user = { id: sub, role };
-      return true;
     } catch {
       throw new UnauthorizedException('로그인이 필요합니다.');
     }
+    // 정지하면 이미 받은 출입증이 남아 있어도 바로 막는다.
+    const user = await this.prisma.user.findUnique({
+      where: { id: request.user.id },
+      select: { suspendedAt: true },
+    });
+    if (user?.suspendedAt) {
+      throw new UnauthorizedException('이용이 정지된 계정입니다.');
+    }
+    return true;
   }
 }

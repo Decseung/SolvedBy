@@ -183,6 +183,20 @@ export class AuthService {
     return { access: await this.signAccess(saved.user), refresh: next };
   }
 
+  /** 재발급 쿠키로 지금 로그인한 회원을 찾는다. 로그인이 끝났으면 null */
+  async sessionUserId(token: unknown) {
+    if (typeof token !== 'string') return null;
+    const saved = await this.prisma.refreshToken.findFirst({
+      where: {
+        tokenHash: hashToken(token),
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: { userId: true },
+    });
+    return saved?.userId ?? null;
+  }
+
   async logout(token: string | undefined) {
     if (!token) return;
     const saved = await this.prisma.refreshToken.findUnique({

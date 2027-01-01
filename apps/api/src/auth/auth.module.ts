@@ -7,6 +7,8 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import type { NextFunction, Request, Response } from 'express';
+import { AccountController } from './account/account.controller.js';
+import { AccountService } from './account/account.service.js';
 import { AuthCookies } from './auth-cookies.js';
 import { ACCESS_TTL_SECONDS } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
@@ -39,6 +41,7 @@ import { RolesGuard } from './roles.guard.js';
   ],
   controllers: [
     AuthController,
+    AccountController,
     EmailCodesController,
     PasswordResetsController,
     OAuthController,
@@ -47,6 +50,7 @@ import { RolesGuard } from './roles.guard.js';
   // 적은 순서대로 실행된다: 누구인지 확인한 다음 역할을 검사한다.
   providers: [
     AuthService,
+    AccountService,
     AuthCookies,
     EmailCodesService,
     PasswordResetsService,

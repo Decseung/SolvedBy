@@ -13,4 +13,6 @@ export interface OAuthFlow {
   state: string;
   codeVerifier: string;
   next: string | null;
+  /** 로그인이 아니라 이 회원에게 소셜 계정을 연결하는 중이면 그 회원의 번호 */
+  linkUserId?: string;
 }

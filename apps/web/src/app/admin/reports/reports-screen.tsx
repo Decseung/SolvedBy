@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import {
   plainButton,
@@ -116,7 +117,11 @@ const OFFER_ACTIONS = {
 const KINDS = { offer: "받은 오퍼", card: "공개 카드" };
 
 export function ReportsScreen() {
-  const [kind, setKind] = useState<keyof typeof KINDS>("offer");
+  // 카드 신고만 있을 때 온 알림 메일은 ?kind=card로 연다.
+  const params = useSearchParams();
+  const [kind, setKind] = useState<keyof typeof KINDS>(
+    params.get("kind") === "card" ? "card" : "offer",
+  );
   const list = {
     tabs: TABS,
     empty: "신고가 없어요.",

@@ -84,28 +84,30 @@ enum UserRole {
 
 /// 로그인 계정. 지원자와 기업이 함께 쓴다.
 model User {
-  id             String          @id @default(uuid()) @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
   /// 로그인에 쓰는 이메일. 소셜 계정이 확인된 이메일을 주지 않으면 null
-  email          String?         @unique
+  email            String?         @unique
   /// 비밀번호 원문은 저장하지 않는다. 소셜 로그인만 쓰는 계정은 null
-  passwordHash   String?
-  role           UserRole
+  passwordHash     String?
+  role             UserRole
   /// 기업 확인과 신고를 처리하는 운영자. API로는 바꿀 수 없고 npm run admin:grant로만 켠다
-  isAdmin        Boolean         @default(false)
+  isAdmin          Boolean         @default(false)
+  /// 운영자에게 이 시각까지 들어온 일을 메일로 알렸다
+  adminMailedUntil DateTime?
   /// 이용약관에 동의한 시각. 약관이 생기기 전에 가입했으면 null
-  termsAgreedAt  DateTime?
+  termsAgreedAt    DateTime?
   /// 운영자가 정지한 시각과 이유. 있으면 로그인할 수 없다
-  suspendedAt    DateTime?
-  suspendReason  String?
-  createdAt      DateTime        @default(now())
-  company        Company?
-  candidate      Candidate?
-  refreshTokens  RefreshToken[]
-  oauthAccounts  OAuthAccount[]
+  suspendedAt      DateTime?
+  suspendReason    String?
+  createdAt        DateTime        @default(now())
+  company          Company?
+  candidate        Candidate?
+  refreshTokens    RefreshToken[]
+  oauthAccounts    OAuthAccount[]
   /// 이 회원이 주인임을 확인한 이메일들
-  verifiedEmails VerifiedEmail[]
-  emailCodes     EmailCode[]
-  passwordResets PasswordReset[]
+  verifiedEmails   VerifiedEmail[]
+  emailCodes       EmailCode[]
+  passwordResets   PasswordReset[]
 }
 
 /// 회원이 받은 편지함을 열어 볼 수 있다고 확인된 이메일. 로그인 이메일과 카드의 연락처가 다를 수 있어서 주소별로 남긴다.

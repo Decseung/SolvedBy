@@ -19,6 +19,7 @@ import {
   secondaryButton,
   useAction,
 } from "@/app/me/card/form";
+import { EmailVerification } from "@/components/email-verification";
 import { api } from "@/lib/client-api";
 import { RequireRole, type SessionUser, useSession } from "@/lib/session";
 
@@ -148,6 +149,14 @@ function LoginInfo({ user }: { user: SessionUser }) {
           <Link href="/admin/moderation" className={secondaryButton}>
             조치한 것 보기
           </Link>
+        </div>
+      )}
+      {user.isAdmin && user.email && user.verifiedEmails.length === 0 && (
+        <div className="mt-6">
+          <p className="mb-3">
+            이메일을 인증하면 새 신고와 기업 확인 신청을 메일로 알려드려요.
+          </p>
+          <EmailVerification email={user.email} />
         </div>
       )}
       {error && (

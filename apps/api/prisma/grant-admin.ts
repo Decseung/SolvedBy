@@ -16,6 +16,12 @@ const { count } = await prisma.user.updateMany({
   where: { email: normalizeEmail(email) },
   data: { isAdmin },
 });
+const verified = await prisma.verifiedEmail.count({
+  where: { user: { email: normalizeEmail(email) } },
+});
 await prisma.$disconnect();
 if (count === 0) throw new Error('이 이메일로 가입한 회원이 없습니다.');
 console.log(isAdmin ? '운영자로 정했습니다.' : '운영자에서 뺐습니다.');
+if (isAdmin && verified === 0) {
+  console.log('알림 메일을 받으려면 내 계정에서 이메일을 인증해 주세요.');
+}

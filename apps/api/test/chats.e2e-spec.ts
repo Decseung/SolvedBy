@@ -10,6 +10,7 @@ import { WebSocket } from 'ws';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { ChatMailsService } from '../src/chats/chat-mails.service.js';
+import { CoffeeChatMailsService } from '../src/chats/coffee-chat-mails.service.js';
 import type { UserRole } from '../src/generated/prisma/enums.js';
 import { type Mail, MailSender } from '../src/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -609,6 +610,102 @@ describe('대화', () => {
       expect(to(companyEmail)).toHaveLength(0);
       await sendDue(7);
       expect(to(companyEmail)).toHaveLength(1);
+    });
+  });
+
+  describe('커피챗 알림 메일', () => {
+    const HOUR = 3_600_000;
+    /** 이틀 뒤로 정한 약속 */
+    async function newCoffeeChat({ hours = 48, isVerified = true } = {}) {
+      const chat = await newChat({ status: 'ACCEPTED' }, isVerified);
+      const pickedAt = new Date(Date.now() + hours * HOUR);
+      pickedAt.setUTCSeconds(0, 0);
+      const slot = pickedAt.toISOString();
+      const { body } = await chat.me
+        .call('post', `/chats/${chat.id}/coffee-chats`, {
+          mode: 'IN_PERSON',
+          place: '비밀 카페',
+          slots: [slot],
+          clientId: randomUUID(),
+        })
+        .expect(201);
+      const path = `/chats/${chat.id}/coffee-chats/${body.coffeeChat.id}`;
+      await chat.hr.call('put', path, { action: 'ACCEPT', slot }).expect(200);
+      return {
+        ...chat,
+        path,
+        /** 약속 몇 시간 전에 돌린 것처럼 한다. */
+        sendBefore: (left: number) =>
+          app
+            .get(CoffeeChatMailsService)
+            .sendDue(new Date(pickedAt.getTime() - left * HOUR)),
+        subjects: (email: string) =>
+          mails.filter(({ to }) => to === email).map(({ subject }) => subject),
+      };
+    }
+
+    it('하루 전에 두 사람에게 한 번씩 알리고, 장소는 적지 않는다', async () => {
+      const chat = await newCoffeeChat();
+      await chat.sendBefore(25);
+      expect(chat.subjects(chat.candidateEmail)).toEqual([]);
+      await chat.sendBefore(24);
+      await chat.sendBefore(23);
+      expect(chat.subjects(chat.candidateEmail)).toEqual([
+        '내일 바다 상점 커피챗이 있어요',
+      ]);
+      expect(chat.subjects(chat.companyEmail)).toEqual([
+        '내일 민서님 커피챗이 있어요',
+      ]);
+      const mail = mails.find(({ to }) => to === chat.companyEmail)!;
+      expect(mail.text).toContain(`/chats/${chat.id}`);
+      expect(mail.text + mail.html).not.toContain('비밀 카페');
+    });
+
+    it('취소했거나 대화를 끝냈거나 오퍼를 거절했으면 알리지 않는다', async () => {
+      const canceled = await newCoffeeChat();
+      await canceled.me
+        .call('put', canceled.path, { action: 'CANCEL' })
+        .expect(200);
+      const closed = await newCoffeeChat();
+      await closed.hr
+        .call('put', `/chats/${closed.id}/closed`, { isClosed: true })
+        .expect(200);
+      const declined = await newCoffeeChat();
+      await prisma.offer.update({
+        where: { id: declined.id },
+        data: { status: 'DECLINED' },
+      });
+      const suspended = await newCoffeeChat();
+      await prisma.user.update({
+        where: { id: suspended.hr.id },
+        data: { suspendedAt: new Date() },
+      });
+      for (const chat of [canceled, closed, declined, suspended]) {
+        await chat.sendBefore(20);
+        expect(chat.subjects(chat.candidateEmail)).toEqual([]);
+        expect(chat.subjects(chat.companyEmail)).toEqual([]);
+      }
+    });
+
+    it('하루도 안 남기고 정했거나 이미 지난 약속은 알리지 않는다', async () => {
+      const soon = await newCoffeeChat({ hours: 20 });
+      await soon.sendBefore(10);
+      expect(soon.subjects(soon.companyEmail)).toEqual([]);
+      const past = await newCoffeeChat();
+      await past.sendBefore(0);
+      expect(past.subjects(past.companyEmail)).toEqual([]);
+    });
+
+    it('인증하지 않은 이메일로는 보내지 않고, 실패하면 다시 보낸다', async () => {
+      const chat = await newCoffeeChat({ isVerified: false });
+      mailFails = true;
+      await chat.sendBefore(24);
+      mailFails = false;
+      expect(chat.subjects(chat.companyEmail)).toEqual([]);
+      await chat.sendBefore(23);
+      await chat.sendBefore(22);
+      expect(chat.subjects(chat.companyEmail)).toHaveLength(1);
+      expect(chat.subjects(chat.candidateEmail)).toEqual([]);
     });
   });
 

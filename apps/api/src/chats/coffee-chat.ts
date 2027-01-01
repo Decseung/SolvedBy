@@ -7,7 +7,8 @@ import {
 } from '../generated/prisma/enums.js';
 
 const HOUR_MS = 60 * 60 * 1000;
-const MAX_AHEAD_MS = 60 * 24 * HOUR_MS;
+const DAY_MS = 24 * HOUR_MS;
+const MAX_AHEAD_MS = 60 * DAY_MS;
 
 const coffeeChatFields = {
   id: true,
@@ -55,6 +56,15 @@ export const coffeeChatUntil = (
   offer.status === OfferStatus.PENDING
     ? offer.expiresAt
     : new Date(now.getTime() + MAX_AHEAD_MS);
+
+/**
+ * 약속을 알릴 시각. 하루 전이면 약속과 같은 시각이라 한밤중에 메일이 가지 않는다.
+ * 하루도 안 남은 약속은 방금 정한 것이라 알리지 않는다.
+ */
+export function remindAt(pickedAt: Date, now: Date) {
+  const at = new Date(pickedAt.getTime() - DAY_MS);
+  return at > now ? at : null;
+}
 
 export const toCoffeeChatView = (
   { requester, slots, ...rest }: CoffeeChat,

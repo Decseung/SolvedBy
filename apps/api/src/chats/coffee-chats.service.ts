@@ -17,6 +17,7 @@ import {
   coffeeChatText,
   coffeeChatUntil,
   findActiveCoffeeChat,
+  remindAt,
 } from './coffee-chat.js';
 
 /** 대화 안에서 커피챗을 요청하고 답한다. 한 일은 대화에도 메시지로 남아 안 읽음 표시와 메일로 이어진다. */
@@ -130,6 +131,8 @@ export class CoffeeChatsService {
     return {
       status: CoffeeChatStatus.ACCEPTED,
       pickedAt: picked,
+      candidateRemindAt: remindAt(picked, now),
+      companyRemindAt: remindAt(picked, now),
       text: coffeeChatText.accept(coffeeChat, picked),
     };
   }

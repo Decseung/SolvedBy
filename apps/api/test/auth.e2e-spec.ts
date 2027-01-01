@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
+import { ExpiredRecordsService } from '../src/auth/expired-records.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('회원가입과 로그인', () => {
@@ -39,7 +40,12 @@ describe('회원가입과 로그인', () => {
     ((res.headers['set-cookie'] ?? []) as unknown as string[]).map(
       (c) => c.split(';')[0],
     );
-  const candidate = { email: `a@${domain}`, password, role: 'CANDIDATE' };
+  const candidate = {
+    email: `a@${domain}`,
+    password,
+    role: 'CANDIDATE',
+    isOver14: true,
+  };
 
   it('가입하면 바로 로그인되고, 비밀번호는 해시로만 저장된다', async () => {
     const res = await post('/auth/signup', candidate).expect(201);
@@ -68,7 +74,12 @@ describe('회원가입과 로그인', () => {
   });
 
   it('기업은 회사 이름이 있어야 가입된다', async () => {
-    const company = { email: `c@${domain}`, password, role: 'COMPANY' };
+    const company = {
+      email: `c@${domain}`,
+      password,
+      role: 'COMPANY',
+      isOver14: true,
+    };
     await post('/auth/signup', company).expect(400);
     await post('/auth/signup', { ...company, companyName: '  ' }).expect(400);
     const { body } = await post('/auth/signup', {
@@ -176,5 +187,51 @@ describe('회원가입과 로그인', () => {
       await loginFrom(`203.0.113.${i}`).expect(401);
     }
     await loginFrom('203.0.113.99').expect(429);
+  });
+
+  it('만 14세 이상이라고 확인하지 않으면 가입할 수 없다', async () => {
+    const { isOver14: _, ...unconfirmed } = candidate;
+    for (const body of [unconfirmed, { ...candidate, isOver14: false }]) {
+      const res = await post('/auth/signup', body).expect(400);
+      expect(res.body.message).toContain('만 14세 이상만 가입할 수 있습니다.');
+    }
+    expect(await prisma.user.count({ where: { email: candidate.email } })).toBe(
+      0,
+    );
+  });
+
+  it('지난 로그인 기록과 인증 기록만 지운다', async () => {
+    const res = await post('/auth/signup', candidate).expect(201);
+    const userId = res.body.id as string;
+    const hour = 3_600_000;
+    const at = (hours: number) => new Date(Date.now() + hours * hour);
+    const token = (tokenHash: string, expiresAt: Date) =>
+      prisma.refreshToken.create({
+        data: { userId, familyId: userId, tokenHash, expiresAt },
+      });
+    await token(`old-${userId}`, at(-1));
+    for (const [name, hours] of [
+      ['old', -25],
+      ['new', -23],
+    ] as const) {
+      const record = { userId, email: candidate.email, createdAt: at(hours) };
+      const expiresAt = at(hours);
+      await prisma.emailCode.create({
+        data: { ...record, expiresAt, codeHash: name },
+      });
+      await prisma.passwordReset.create({
+        data: { ...record, expiresAt, tokenHash: `${name}-${userId}` },
+      });
+    }
+    await app.get(ExpiredRecordsService, { strict: false }).removeAll();
+    const where = { userId };
+    const codes = await prisma.emailCode.findMany({ where });
+    const resets = await prisma.passwordReset.findMany({ where });
+    const tokens = await prisma.refreshToken.findMany({ where });
+    expect(codes.map((c) => c.codeHash)).toEqual(['new']);
+    expect(resets.map((r) => r.tokenHash)).toEqual([`new-${userId}`]);
+    // 방금 가입하며 만든 로그인은 남는다.
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].tokenHash).not.toContain('old');
   });
 });

@@ -108,6 +108,7 @@ export default function Home() {
         </div>
         <nav aria-label="바닥 메뉴">
           <Link href="/candidates">카드 둘러보기</Link>
+          <Link href="/privacy">개인정보 처리방침</Link>
           <a href="https://github.com/Decseung/SolvedBy">GitHub</a>
         </nav>
       </footer>

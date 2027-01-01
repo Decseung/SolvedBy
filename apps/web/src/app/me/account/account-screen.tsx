@@ -43,6 +43,12 @@ export function AccountScreen() {
   return (
     <div className="mt-8">
       <RequireRole>{user && <Settings user={user} />}</RequireRole>
+      <Link
+        href="/privacy"
+        className="inline-flex min-h-11 items-center text-base text-muted underline underline-offset-4 hover:text-brand"
+      >
+        개인정보 처리방침
+      </Link>
     </div>
   );
 }

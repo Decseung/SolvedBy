@@ -49,6 +49,7 @@ describe('계정 설정', () => {
         email: `${name}@${domain}`,
         password: OLD,
         role,
+        isOver14: true,
         ...(role === 'COMPANY' && { companyName: '회사' }),
       }).expect(201),
     );

@@ -116,6 +116,10 @@ describe('오퍼', () => {
     salaryPeriod: 'YEAR',
     salaryMin: 32_000_000,
     salaryMax: 36_000_000,
+    firstTasks: '문의 메일에 답하고 자주 묻는 질문을 정리해요.',
+    onboarding: '첫 달은 옆자리 선배가 하루에 한 번 함께 봐요.',
+    nextSteps: '30분쯤 온라인으로 이야기하고 결정해요.',
+    team: '세 명이 함께 일해요.',
   });
 
   it('지원자는 근무 조건과 회사 소개를 함께 본다', async () => {
@@ -186,6 +190,9 @@ describe('오퍼', () => {
     { salaryMin: '32000000' },
     { salaryMin: 2_000_000_000 },
     { salaryMax: 31_000_000 },
+    { firstTasks: undefined },
+    { onboarding: '짧아요' },
+    { nextSteps: ' '.repeat(20) },
   ])('근무 조건이 빠지거나 틀리면 보낼 수 없다: %o', async (wrong) => {
     const company = await newCompany();
     const { cardId } = await newCandidate();

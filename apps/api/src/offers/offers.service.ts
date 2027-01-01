@@ -14,11 +14,16 @@ import {
   OfferStatus,
   VerificationStatus,
 } from '../generated/prisma/enums.js';
+import {
+  lockCandidate,
+  preferenceFields,
+} from '../job-preference/job-preference.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   FindSentOffersDto,
   type SentGroup,
 } from './dto/find-sent-offers.dto.js';
+import { RespondOfferDto } from './dto/respond-offer.dto.js';
 import { SendOfferDto } from './dto/send-offer.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +40,10 @@ const offerFields = {
   salaryPeriod: true,
   salaryMin: true,
   salaryMax: true,
+  firstTasks: true,
+  onboarding: true,
+  nextSteps: true,
+  team: true,
   status: true,
   createdAt: true,
   expiresAt: true,
@@ -56,6 +65,7 @@ const companyInfo = {
 const receivedFields = {
   ...offerFields,
   removedAt: true,
+  preferenceOpenedAt: true,
   company: companyInfo,
   report: { select: { status: true } },
 } satisfies Prisma.OfferSelect;
@@ -92,9 +102,22 @@ const withStatus = <
 const toReceived = (
   offer: Prisma.OfferGetPayload<{ select: typeof receivedFields }>,
 ) => {
-  const received = withCompany(withStatus(offer));
+  const { preferenceOpenedAt, ...rest } = offer;
+  const received = {
+    ...withCompany(withStatus(rest)),
+    isPreferenceOpen: preferenceOpenedAt !== null,
+  };
   return offer.removedAt
-    ? { ...received, position: null, message: null, workplace: null }
+    ? {
+        ...received,
+        position: null,
+        message: null,
+        workplace: null,
+        firstTasks: null,
+        onboarding: null,
+        nextSteps: null,
+        team: null,
+      }
     : received;
 };
 
@@ -225,14 +248,16 @@ export class OffersService {
     );
     const counts = { ACCEPTED: accepted, WAITING: waiting, CLOSED: closed };
     const total = group ? counts[group] : accepted + waiting + closed;
-    const emailOf = await this.contactsOf(
-      companyId,
-      offers.map((offer) => offer.candidate.id),
-    );
+    const candidateIds = offers.map((offer) => offer.candidate.id);
+    const [emailOf, preferenceOf] = await Promise.all([
+      this.contactsOf(companyId, candidateIds),
+      this.preferencesOf(companyId, candidateIds),
+    ]);
 
     const items = offers.map((offer) => ({
       ...withStatus(offer),
       contactEmail: emailOf.get(offer.candidate.id) ?? null,
+      preference: preferenceOf.get(offer.candidate.id) ?? null,
     }));
     return { items, total, counts, page, pageSize };
   }
@@ -276,9 +301,32 @@ export class OffersService {
     return new Map(contacts.map((c) => [c.id, c.contactEmail]));
   }
 
+  /** 희망 조건도 이 기업에 열어 준 지원자 것만 읽는다. */
+  private async preferencesOf(companyId: string, candidateIds: string[]) {
+    const found = await this.prisma.jobPreference.findMany({
+      where: {
+        candidateId: { in: candidateIds },
+        candidate: {
+          offers: {
+            some: {
+              companyId,
+              status: OfferStatus.ACCEPTED,
+              removedAt: null,
+              preferenceOpenedAt: { not: null },
+            },
+          },
+        },
+      },
+      select: { candidateId: true, ...preferenceFields },
+    });
+    return new Map(
+      found.map(({ candidateId, ...preference }) => [candidateId, preference]),
+    );
+  }
+
   async findReceived(userId: string, { page, pageSize }: PageDto) {
     const where = { candidate: { userId } };
-    const [offers, total] = await this.prisma.$transaction(
+    const [offers, total, preference] = await this.prisma.$transaction(
       [
         this.prisma.offer.findMany({
           where,
@@ -288,22 +336,38 @@ export class OffersService {
           take: pageSize,
         }),
         this.prisma.offer.count({ where }),
+        this.prisma.jobPreference.findFirst({
+          where,
+          select: preferenceFields,
+        }),
       ],
       oneSnapshot,
     );
     return {
       items: offers.map(toReceived),
+      // 오퍼의 조건과 나란히 볼 수 있게 내 희망 조건도 준다.
+      preference,
       total,
       page,
       pageSize,
     };
   }
 
-  async respond(userId: string, id: string, accept: boolean) {
+  async respond(
+    userId: string,
+    id: string,
+    { accept, openPreference = false }: RespondOfferDto,
+  ) {
+    if (openPreference && !accept) {
+      throw new BadRequestException(
+        '희망 조건은 수락한 기업에만 보여줄 수 있습니다.',
+      );
+    }
     const mine = { id, candidate: { userId } };
     const now = new Date();
     // 확인과 변경을 한 번에 해서, 수락과 거절이 동시에 와도 하나만 반영된다.
     const count = await this.prisma.$transaction(async (tx) => {
+      if (openPreference) await this.requirePreference(tx, userId);
       const { count } = await tx.offer.updateMany({
         where: {
           ...mine,
@@ -318,6 +382,7 @@ export class OffersService {
         data: {
           status: accept ? OfferStatus.ACCEPTED : OfferStatus.DECLINED,
           respondedAt: now,
+          ...(openPreference && { preferenceOpenedAt: now }),
         },
       });
       if (count > 0) {
@@ -345,6 +410,51 @@ export class OffersService {
       throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
     }
     return toReceived(offer);
+  }
+
+  async openPreference(userId: string, id: string, isOpen: boolean) {
+    const mine = { id, candidate: { userId } };
+    await this.prisma.$transaction(async (tx) => {
+      if (isOpen) await this.requirePreference(tx, userId);
+      const { count } = await tx.offer.updateMany({
+        where: {
+          ...mine,
+          // 닫는 일은 언제나 할 수 있다. 여는 일은 연락처와 같은 조건으로 막는다.
+          ...(isOpen && {
+            status: OfferStatus.ACCEPTED,
+            removedAt: null,
+            company: { verification: { status: VerificationStatus.APPROVED } },
+          }),
+        },
+        data: { preferenceOpenedAt: isOpen ? new Date() : null },
+      });
+      if (count > 0) return;
+      throw (await tx.offer.count({ where: mine })) > 0
+        ? new ConflictException(
+            '수락한 오퍼의 확인된 기업에만 보여줄 수 있습니다.',
+          )
+        : new NotFoundException('오퍼를 찾을 수 없습니다.');
+    });
+    return toReceived(
+      await this.prisma.offer.findFirstOrThrow({
+        where: mine,
+        select: receivedFields,
+      }),
+    );
+  }
+
+  /** 보여줄 희망 조건이 있는지 확인하고, 끝날 때까지 지우지 못하게 잠근다. */
+  private async requirePreference(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ) {
+    const candidateId = await lockCandidate(tx, userId);
+    if (
+      !candidateId ||
+      (await tx.jobPreference.count({ where: { candidateId } })) === 0
+    ) {
+      throw new ConflictException('희망 조건을 먼저 적어 주세요.');
+    }
   }
 
   private async companyOf(userId: string) {

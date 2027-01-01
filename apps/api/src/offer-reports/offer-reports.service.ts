@@ -83,6 +83,10 @@ export class OfferReportsService {
                 salaryPeriod: true,
                 salaryMin: true,
                 salaryMax: true,
+                firstTasks: true,
+                onboarding: true,
+                nextSteps: true,
+                team: true,
                 createdAt: true,
                 removedAt: true,
                 company: {

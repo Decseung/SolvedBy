@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type CardOffer, useCardStates } from "@/app/candidates/card-states";
 import { CompanyForm } from "@/components/company-form";
 import { ContactLink } from "@/components/contact-link";
 import { EmailVerification } from "@/components/email-verification";
 import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
+import { OFFER_QUESTIONS, type OfferDetails } from "@/lib/offer-details";
 import {
   EMPLOYMENT_TYPES,
   type EmploymentType,
@@ -24,6 +26,7 @@ const primary =
   "button w-full bg-brand text-white hover:bg-brand-deep disabled:bg-hint";
 const field =
   "mt-2 w-full rounded-2xl bg-face px-4 text-base focus-visible:bg-white";
+const area = `block field-sizing-content resize-none py-3 placeholder:text-hint ${field}`;
 
 export function OfferBox({ candidateId }: { candidateId: string }) {
   const { status, user, reload } = useSession();
@@ -206,9 +209,25 @@ function OfferForm({ candidateId }: { candidateId: string }) {
     min: "",
     max: "",
   });
+  const [details, setDetails] = useState<Record<keyof OfferDetails, string>>({
+    firstTasks: "",
+    onboarding: "",
+    nextSteps: "",
+    team: "",
+  });
+  /** 적을 것이 많아서 조건과 설명을 나눠 묻는다. */
+  const [step, setStep] = useState<1 | 2>(1);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<"sent" | "duplicate">();
   const [error, setError] = useState("");
+
+  function go(next: 1 | 2) {
+    setError("");
+    // 앞 단계의 끝에 있던 화면을 다음 단계의 처음으로 옮긴다.
+    flushSync(() => setStep(next));
+    headingRef.current?.focus();
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,6 +239,10 @@ function OfferForm({ candidateId }: { candidateId: string }) {
       workplace: workplace.trim(),
       salaryPeriod: salary.period,
       ...toWon(salary),
+      firstTasks: details.firstTasks.trim(),
+      onboarding: details.onboarding.trim(),
+      nextSteps: details.nextSteps.trim(),
+      team: details.team.trim() || null,
     };
     if (!body.position) return setError("제안하는 직무를 적어 주세요.");
     if (!type) return setError("고용 형태를 골라 주세요.");
@@ -228,8 +251,15 @@ function OfferForm({ candidateId }: { candidateId: string }) {
     if (body.salaryMax !== null && body.salaryMax < body.salaryMin) {
       return setError("급여의 뒤 금액이 앞 금액보다 작아요.");
     }
+    if (step === 1) return go(2);
     if (body.message.length < 10) {
-      return setError("메시지를 10자 이상 적어 주세요.");
+      return setError("제안하는 이유를 10자 이상 적어 주세요.");
+    }
+    const short = OFFER_QUESTIONS.find(
+      ({ name, required }) => required && (body[name]?.length ?? 0) < 10,
+    );
+    if (short) {
+      return setError(`"${short.ask}"에 10자 이상 적어 주세요.`);
     }
     setSending(true);
     setError("");
@@ -256,99 +286,148 @@ function OfferForm({ candidateId }: { candidateId: string }) {
       aria-labelledby="offer-title"
       className={floating}
     >
-      <h2 id="offer-title" className={heading}>
-        오퍼 보내기
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        id="offer-title"
+        className={`scroll-mt-28 outline-none ${heading}`}
+      >
+        {step === 1 ? "오퍼 보내기" : "먼저 설명해 주세요"}
       </h2>
-      <div className="mt-6">
-        <div className="flex items-baseline justify-between gap-3 text-base">
-          <label htmlFor="offer-position" className="font-[650]">
-            제안하는 직무
-          </label>
-          <p id="offer-position-hint" className="text-muted tabular-nums">
-            {position.length}/80자
-          </p>
-        </div>
-        <input
-          id="offer-position"
-          required
-          maxLength={80}
-          value={position}
-          onChange={(event) => setPosition(event.target.value)}
-          aria-describedby="offer-position-hint"
-          className={`h-[52px] ${field}`}
-        />
-      </div>
-      <fieldset className="mt-5">
-        <legend className="text-base font-[650]">고용 형태</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {Object.entries(EMPLOYMENT_TYPES).map(([value, label]) => (
-            <label key={value} className={chip}>
-              <input
-                type="radio"
-                name="employment-type"
-                value={value}
-                checked={type === value}
-                onChange={() => {
-                  setType(value as EmploymentType);
-                  // 금액을 적기 전이면 흔히 쓰는 기준으로 바꿔 준다.
-                  if (!salary.min && !salary.max) {
-                    setSalary({
-                      ...salary,
-                      period: USUAL_PERIOD[value as EmploymentType],
-                    });
-                  }
-                }}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              />
-              {label}
+      <p className="mt-2 text-base text-muted">
+        {step === 1
+          ? "1/2 근무 조건"
+          : "2/2 처음 일하는 사람도 알 수 있게 적어 주세요."}
+      </p>
+      {step === 1 && (
+        <>
+          <div className="mt-6">
+            <div className="flex items-baseline justify-between gap-3 text-base">
+              <label htmlFor="offer-position" className="font-[650]">
+                제안하는 직무
+              </label>
+              <p id="offer-position-hint" className="text-muted tabular-nums">
+                {position.length}/80자
+              </p>
+            </div>
+            <input
+              id="offer-position"
+              required
+              maxLength={80}
+              value={position}
+              onChange={(event) => setPosition(event.target.value)}
+              aria-describedby="offer-position-hint"
+              className={`h-[52px] ${field}`}
+            />
+          </div>
+          <fieldset className="mt-5">
+            <legend className="text-base font-[650]">고용 형태</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {Object.entries(EMPLOYMENT_TYPES).map(([value, label]) => (
+                <label key={value} className={chip}>
+                  <input
+                    type="radio"
+                    name="employment-type"
+                    value={value}
+                    checked={type === value}
+                    onChange={() => {
+                      setType(value as EmploymentType);
+                      // 금액을 적기 전이면 흔히 쓰는 기준으로 바꿔 준다.
+                      if (!salary.min && !salary.max) {
+                        setSalary({
+                          ...salary,
+                          period: USUAL_PERIOD[value as EmploymentType],
+                        });
+                      }
+                    }}
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-5">
+            <label htmlFor="offer-workplace" className="text-base font-[650]">
+              근무지
             </label>
+            <input
+              id="offer-workplace"
+              required
+              maxLength={50}
+              value={workplace}
+              onChange={(event) => setWorkplace(event.target.value)}
+              placeholder="예: 서울 성동구, 재택"
+              className={`h-[52px] placeholder:text-hint ${field}`}
+            />
+          </div>
+          <SalaryField value={salary} onChange={setSalary} />
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <div className="mt-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
+              <label htmlFor="offer-message" className="font-[650]">
+                왜 이 지원자에게 제안하나요?
+              </label>
+              <p id="offer-message-hint" className="text-muted tabular-nums">
+                {message.length > 1600 && `${message.length}/2000자`}
+              </p>
+            </div>
+            <textarea
+              id="offer-message"
+              required
+              minLength={10}
+              maxLength={2000}
+              rows={3}
+              placeholder="카드의 어떤 점을 보고 제안했는지 적어 주세요."
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              aria-describedby="offer-message-hint"
+              className={area}
+            />
+          </div>
+          {OFFER_QUESTIONS.map(({ name, ask, placeholder, required }) => (
+            <div key={name} className="mt-5">
+              <label htmlFor={`offer-${name}`} className="text-base font-[650]">
+                {ask}
+                {!required && " (선택)"}
+              </label>
+              <textarea
+                id={`offer-${name}`}
+                required={required}
+                maxLength={1000}
+                rows={2}
+                placeholder={placeholder}
+                value={details[name]}
+                onChange={(event) =>
+                  setDetails({ ...details, [name]: event.target.value })
+                }
+                className={area}
+              />
+            </div>
           ))}
-        </div>
-      </fieldset>
-      <div className="mt-5">
-        <label htmlFor="offer-workplace" className="text-base font-[650]">
-          근무지
-        </label>
-        <input
-          id="offer-workplace"
-          required
-          maxLength={50}
-          value={workplace}
-          onChange={(event) => setWorkplace(event.target.value)}
-          placeholder="예: 서울 성동구, 재택"
-          className={`h-[52px] placeholder:text-hint ${field}`}
-        />
-      </div>
-      <SalaryField value={salary} onChange={setSalary} />
-      <div className="mt-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
-          <label htmlFor="offer-message" className="font-[650]">
-            메시지
-          </label>
-          <p id="offer-message-hint" className="text-muted tabular-nums">
-            10자 이상, {message.length}/2000자
-          </p>
-        </div>
-        <textarea
-          id="offer-message"
-          required
-          minLength={10}
-          maxLength={2000}
-          rows={5}
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          aria-describedby="offer-message-hint"
-          className={`block resize-y py-3 ${field}`}
-        />
-      </div>
+        </>
+      )}
       {error && (
         <p role="alert" className="mt-4 text-base text-danger">
           {error}
         </p>
       )}
       <button disabled={sending} className={`mt-6 ${primary}`}>
-        {sending ? "보내는 중…" : "오퍼 보내기"}
+        {step === 1 ? "다음" : sending ? "보내는 중…" : "오퍼 보내기"}
       </button>
+      {step === 2 && (
+        <button
+          type="button"
+          disabled={sending}
+          onClick={() => go(1)}
+          className="button mt-2 w-full text-muted hover:bg-face-deep hover:text-ink"
+        >
+          근무 조건 고치기
+        </button>
+      )}
     </form>
   );
 }

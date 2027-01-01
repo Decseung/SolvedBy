@@ -10,6 +10,7 @@ import { CompanyVerificationModule } from './company-verification/company-verifi
 import { validateEnv } from './config/validate-env.js';
 import { MailModule } from './mail/mail.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
+import { JobPreferenceModule } from './job-preference/job-preference.module.js';
 import { MyCardModule } from './my-card/my-card.module.js';
 import { OfferReportsModule } from './offer-reports/offer-reports.module.js';
 import { OffersModule } from './offers/offers.module.js';
@@ -24,6 +25,7 @@ import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
     PrismaModule,
     AuthModule,
     CandidatesModule,
+    JobPreferenceModule,
     MyCardModule,
     PhotosModule,
     CompanyModule,

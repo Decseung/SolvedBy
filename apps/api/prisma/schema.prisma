@@ -30,9 +30,9 @@ enum JobRole {
 
 /// 지원자 한 명의 공개 카드
 model Candidate {
-  id            String        @id @default(uuid()) @db.Uuid
+  id            String         @id @default(uuid()) @db.Uuid
   /// 카드 주인. 한 사람이 카드 하나만 가진다
-  userId        String        @unique @db.Uuid
+  userId        String         @unique @db.Uuid
   displayName   String
   jobRole       JobRole
   /// jobRole 안의 세부 직무 코드(src/common/job-details.ts). 고르지 않으면 null
@@ -45,20 +45,35 @@ model Candidate {
   /// 오퍼를 수락하기 전에는 API 응답에 넣지 않는다
   contactEmail  String
   /// 작성 중인 카드는 목록에 나오지 않는다
-  isPublished   Boolean       @default(false)
+  isPublished   Boolean        @default(false)
   /// 운영자가 내린 시각과 이유. 있으면 다시 공개할 수 없다
   removedAt     DateTime?
   removedReason String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   cases         ProblemCase[]
   photos        CardPhoto[]
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers        Offer[]
   savedBy       SavedCard[]
   reports       CardReport[]
+  preference    JobPreference?
 
   @@index([isPublished, createdAt])
+}
+
+/// 지원자의 희망 조건. 공개 카드와 섞이지 않게 따로 두고, 본인이 열어 준 기업에만 보여준다
+model JobPreference {
+  candidateId     String           @id @db.Uuid
+  employmentTypes EmploymentType[]
+  /// src/common/regions.ts에 있는 이름
+  regions         String[]
+  salaryPeriod    SalaryPeriod?
+  /// 원 단위. 이 금액부터 받고 싶다는 뜻
+  salaryMin       Int?
+  startFrom       String?
+  updatedAt       DateTime         @updatedAt
+  candidate       Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
 }
 
 /// 해본 일 하나. 글과 사진을 에디터로 자유롭게 쓴다
@@ -289,31 +304,38 @@ enum SalaryPeriod {
 
 /// 기업이 지원자에게 보낸 제안
 model Offer {
-  id             String          @id @default(uuid()) @db.Uuid
-  companyId      String          @db.Uuid
-  candidateId    String          @db.Uuid
-  position       String
-  message        String
+  id                 String          @id @default(uuid()) @db.Uuid
+  companyId          String          @db.Uuid
+  candidateId        String          @db.Uuid
+  position           String
+  message            String
   /// 근무 조건. 새 오퍼는 꼭 적는다. 이 항목이 생기기 전에 보낸 오퍼만 null
-  employmentType EmploymentType?
-  workplace      String?
-  salaryPeriod   SalaryPeriod?
+  employmentType     EmploymentType?
+  workplace          String?
+  salaryPeriod       SalaryPeriod?
   /// 원 단위
-  salaryMin      Int?
+  salaryMin          Int?
   /// 정해진 금액이면 null
-  salaryMax      Int?
+  salaryMax          Int?
+  /// 기업이 먼저 설명하는 것. 새 오퍼는 team만 선택이고, 이 항목이 생기기 전에 보낸 오퍼는 null
+  firstTasks         String?
+  onboarding         String?
+  nextSteps          String?
+  team               String?
   /// 만료는 따로 저장하지 않고 expiresAt으로 판단한다
-  status         OfferStatus     @default(PENDING)
-  createdAt      DateTime        @default(now())
-  expiresAt      DateTime
-  respondedAt    DateTime?
+  status             OfferStatus     @default(PENDING)
+  createdAt          DateTime        @default(now())
+  expiresAt          DateTime
+  respondedAt        DateTime?
+  /// 지원자가 이 기업에 희망 조건을 연 시각. 닫으면 null
+  preferenceOpenedAt DateTime?
   /// 운영자가 내린 시각과 이유. status는 그대로 두어서 풀면 내리기 전으로 돌아간다
-  removedAt      DateTime?
-  removedReason  String?
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  candidate      Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  mails          OfferMail[]
-  report         OfferReport?
+  removedAt          DateTime?
+  removedReason      String?
+  company            Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate          Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  mails              OfferMail[]
+  report             OfferReport?
 
   /// 한 기업은 같은 지원자에게 한 번만 제안할 수 있다
   @@unique([companyId, candidateId])

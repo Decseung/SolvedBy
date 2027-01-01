@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Byline } from "@/components/byline";
 import { clearCardDraft, readCardDraft } from "@/lib/card-draft";
+import { guideBody } from "@/lib/case-body";
 import { api, ApiError } from "@/lib/client-api";
 import { jobLabel } from "@/lib/job-role";
 import { isVerifiedEmail, RequireRole, useSession } from "@/lib/session";
@@ -71,9 +72,13 @@ function CardEditor() {
         setNewCase((current) => ({
           ...(current ?? EMPTY_CASE),
           ...(headline && { title: headline }),
-          ...(problem && { problem }),
-          ...(decision && { decision }),
-          ...(result && { result }),
+          ...((problem || decision || result) && {
+            body: guideBody({
+              상황: problem,
+              "한 일": decision,
+              결과: result,
+            }),
+          }),
         }));
       }
     }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Byline } from "@/components/byline";
 import type { CandidateListItem } from "@/lib/api";
 import { jobLabel } from "@/lib/job-role";
+import { photoUrl } from "@/lib/photo";
 import { CardStatesProvider } from "./card-states";
 import { OfferMark, SaveButton } from "./save-button";
 
@@ -16,14 +17,25 @@ export function CardGrid({ items }: { items: CandidateListItem[] }) {
           <li key={card.id} className="relative">
             <Link
               href={`/candidates/${card.id}`}
-              className="peer flex h-full flex-col rounded-3xl bg-face p-6 transition-[background-color,box-shadow,translate] duration-300 ease-out hover:bg-white hover:shadow-lift motion-safe:hover:-translate-y-1 md:min-h-[248px] md:p-8"
+              className="peer flex h-full flex-col overflow-hidden rounded-3xl bg-face p-6 transition-[background-color,box-shadow,translate] duration-300 ease-out hover:bg-white hover:shadow-lift motion-safe:hover:-translate-y-1 md:min-h-[248px] md:p-8"
             >
+              {card.cover && (
+                // eslint-disable-next-line @next/next/no-img-element -- API가 이미 줄여서 준다
+                <img
+                  src={photoUrl(card.cover.id, "small")}
+                  alt=""
+                  loading="lazy"
+                  className="-mx-6 -mt-6 mb-5 aspect-video w-[calc(100%+48px)] max-w-none bg-face-deep object-cover md:-mx-8 md:-mt-8 md:mb-6 md:w-[calc(100%+64px)]"
+                />
+              )}
               <h2 className="text-[23px] leading-[1.36] font-bold tracking-[-0.04em] md:text-[26px]">
                 {card.headline}
               </h2>
-              {card.result && (
-                <p className="mt-2.5 line-clamp-2 text-base text-muted">
-                  {card.result}
+              {card.excerpt && (
+                <p
+                  className={`mt-2.5 text-base text-muted ${card.cover ? "line-clamp-2" : "line-clamp-4"}`}
+                >
+                  {card.excerpt}
                 </p>
               )}
               {/* 오른쪽 아래의 저장 버튼과 겹치지 않게 자리를 비워 둔다. */}

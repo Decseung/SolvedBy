@@ -1,4 +1,5 @@
 import type { CandidateDetail } from "@/lib/api";
+import { type CaseBody, guideBody } from "@/lib/case-body";
 import type { JobRole } from "@/lib/job-role";
 
 export interface MyCard extends CandidateDetail {
@@ -32,12 +33,8 @@ export const basicValues = (
   contactEmail: card?.contactEmail ?? email ?? "",
 });
 
-export const EMPTY_CASE = {
-  title: "",
-  problem: "",
-  decision: "",
-  result: "",
-  myRole: "",
-  evidenceUrl: "",
-};
-export type CaseValues = typeof EMPTY_CASE;
+export interface CaseValues {
+  title: string;
+  body: CaseBody;
+}
+export const EMPTY_CASE: CaseValues = { title: "", body: guideBody() };

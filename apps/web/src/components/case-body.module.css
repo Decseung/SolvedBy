@@ -1,0 +1,81 @@
+/* 읽는 화면과 에디터가 함께 쓴다. 쓰는 동안 보이는 모양이 그대로 공개된다. */
+.body {
+  font-size: 18px;
+  line-height: 1.75;
+}
+.body > * {
+  margin-top: 1em;
+}
+.body > :first-child {
+  margin-top: 0;
+}
+.body h3 {
+  margin-top: 2.2em;
+  font-size: 1.25em;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.body h3 + * {
+  margin-top: 0.5em;
+}
+.body strong {
+  font-weight: 700;
+}
+.body a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.body a:hover {
+  color: var(--color-brand);
+}
+.body ul,
+.body ol {
+  padding-left: 1.4em;
+}
+.body ul {
+  list-style: disc;
+}
+.body ol {
+  list-style: decimal;
+}
+.body li + li,
+.body li > * + * {
+  margin-top: 0.3em;
+}
+.body li::marker {
+  color: var(--color-muted);
+}
+.photo,
+.body figure {
+  margin-top: 1.5em;
+  margin-bottom: 1.5em;
+}
+.compact {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.compact h3 {
+  margin-top: 1.2em;
+  font-size: 1em;
+}
+
+/* 에디터에서만 */
+.editor {
+  min-height: 320px;
+  outline: none;
+}
+.editor :global(.is-empty)::before {
+  float: left;
+  height: 0;
+  color: var(--color-hint);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+.editor :global(.ProseMirror-selectednode) img {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+}
+.editor :global(.ProseMirror-gapcursor) {
+  position: relative;
+}

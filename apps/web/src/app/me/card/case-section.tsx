@@ -1,8 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useId, useState } from "react";
 import type { ProblemCase } from "@/lib/api";
+import { cleanBody, isUnwritten } from "@/lib/case-body";
 import { api } from "@/lib/client-api";
+import { photoUrl } from "@/lib/photo";
 import {
   dangerButton,
   ErrorText,
@@ -16,45 +19,26 @@ import { EMPTY_CASE, type CaseValues, type MyCard } from "./types";
 
 const MAX_CASES = 10;
 
-const FIELDS = [
-  { name: "title", label: "어떤 경험인가요?", max: 80 },
-  { name: "problem", label: "어떤 상황이었나요?", max: 1000, rows: 2 },
-  { name: "decision", label: "무엇을, 왜 그렇게 했나요?", max: 1000, rows: 2 },
-  {
-    name: "result",
-    label: "무엇이 달라졌거나, 무엇을 배웠나요?",
-    max: 1000,
-    rows: 2,
-  },
-  { name: "myRole", label: "맡은 부분", max: 500, rows: 1 },
-] as const;
-
 /** 해본 일과 해결한 일을 번갈아 보여줘서 어떤 경험이든 적어도 된다는 것을 알린다. */
 const EXAMPLES = [
-  {
-    title: "예: 동아리 첫 전시를 열었어요",
-    problem: "예: 작품은 많은데 보여줄 자리가 없었어요.",
-    decision: "예: 빌리기 쉬운 학교 복도를 전시장으로 썼어요.",
-    result: "예: 이틀 동안 80명이 왔고, 알리는 법을 배웠어요.",
-    myRole: "예: 장소를 빌리고 포스터를 만들었어요.",
-  },
-  {
-    title: "예: 되풀이되던 문의를 줄였어요",
-    problem: "예: 같은 질문이 매일 수십 번 들어왔어요.",
-    decision: "예: 자주 묻는 다섯 가지를 먼저 보여줬어요.",
-    result: "예: 기다리는 사람이 눈에 띄게 줄었어요.",
-    myRole: "예: 질문을 모으고 안내문을 썼어요.",
-  },
+  "예: 동아리 첫 전시를 열었어요",
+  "예: 되풀이되던 문의를 줄였어요",
 ];
 
-const valuesOf = (item: ProblemCase): CaseValues => ({
-  title: item.title,
-  problem: item.problem,
-  decision: item.decision,
-  result: item.result,
-  myRole: item.myRole,
-  evidenceUrl: item.evidenceUrl ?? "",
-});
+// 에디터는 커서 이 화면에서만, 카드를 불러온 뒤에 받는다.
+const BodyEditor = dynamic(
+  () => import("./body-editor").then((module) => module.BodyEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        aria-label="에디터를 불러오는 중"
+        className="h-[420px] rounded-3xl bg-face"
+      />
+    ),
+  },
+);
 
 export function CaseSection({
   card,
@@ -75,6 +59,17 @@ export function CaseSection({
   // 다른 부분을 저장해도 고치던 내용이 남도록 경험별로 따로 들고 있는다.
   const [edits, setEdits] = useState<Record<string, CaseValues>>({});
   const cases = card?.cases ?? [];
+
+  // 길게 쓴 글을 저장하지 않고 창을 닫으면 물어본다.
+  const isWriting =
+    Object.keys(edits).length > 0 ||
+    Boolean(newCase && (newCase.title || !isUnwritten(newCase.body)));
+  useEffect(() => {
+    if (!isWriting) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isWriting]);
 
   const setEdit = (id: string, values: CaseValues | null) =>
     setEdits((current) => {
@@ -113,7 +108,9 @@ export function CaseSection({
               ) : (
                 <CaseItem
                   item={item}
-                  onEdit={() => setEdit(item.id, valuesOf(item))}
+                  onEdit={() =>
+                    setEdit(item.id, { title: item.title, body: item.body })
+                  }
                   onDeleted={onSaved}
                 />
               )}
@@ -172,59 +169,54 @@ function CaseForm({
   onChange: (values: CaseValues) => void;
   submitLabel: string;
   main: boolean;
-  example?: (typeof EXAMPLES)[number];
+  example?: string;
   /** 지금 저장할 수 없는 이유 */
   blocked?: string;
-  onSubmit: (body: Partial<CaseValues>) => Promise<void>;
+  onSubmit: (body: CaseValues) => Promise<void>;
   onCancel?: () => void;
 }) {
   const id = useId();
   const { busy, error, setError, run } = useAction();
 
+  const [uploading, setUploading] = useState(false);
+
+  function change(next: CaseValues) {
+    setError("");
+    onChange(next);
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const { evidenceUrl, ...rest } = values;
-    if (FIELDS.some(({ name }) => !rest[name].trim())) {
-      return setError("참고 링크 말고는 모두 적어 주세요.");
+    const body = cleanBody(values.body);
+    if (!values.title.trim()) return setError("어떤 경험인지 적어 주세요.");
+    if (body.content.length === 0) {
+      return setError("내용을 적거나 사진을 넣어 주세요.");
     }
-    const url = evidenceUrl.trim();
-    if (url && !/^https?:\/\//i.test(url)) {
-      return setError(
-        "참고 링크는 http:// 또는 https://로 시작하게 적어 주세요.",
-      );
-    }
-    // 빈 링크는 서버 검사에 걸리므로 아예 보내지 않는다.
-    run(() => onSubmit(url ? { ...rest, evidenceUrl: url } : rest));
+    run(() => onSubmit({ title: values.title, body }));
   }
 
   return (
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="grid min-w-0 gap-7">
-        {FIELDS.map((field) => (
-          <TextField
-            key={field.name}
-            label={field.label}
-            max={field.max}
-            placeholder={example[field.name]}
-            rows={"rows" in field ? field.rows : undefined}
-            value={values[field.name]}
-            onChange={(text) => onChange({ ...values, [field.name]: text })}
-          />
-        ))}
         <TextField
-          label="참고 링크 (선택)"
-          hint="사진, 문서, 글 모두 좋아요"
-          placeholder="https://"
-          type="url"
-          value={values.evidenceUrl}
-          onChange={(evidenceUrl) => onChange({ ...values, evidenceUrl })}
-          max={500}
-          required={false}
+          label="어떤 경험인가요?"
+          max={80}
+          placeholder={example}
+          value={values.title}
+          onChange={(title) => change({ ...values, title })}
+        />
+        <BodyEditor
+          label="글과 사진"
+          value={values.body}
+          onChange={(body) => change({ ...values, body })}
+          disabled={busy}
+          canAddPhoto={!blocked}
+          onUploading={setUploading}
         />
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap gap-2">
           <button
-            disabled={Boolean(blocked)}
+            disabled={Boolean(blocked) || uploading}
             aria-describedby={blocked ? `${id}-blocked` : undefined}
             className={main ? primaryButton : secondaryButton}
           >
@@ -255,6 +247,7 @@ function CaseItem({
   onEdit: () => void;
   onDeleted: (card: MyCard) => void;
 }) {
+  const photo = item.body.content.find((node) => node.type === "photo");
   const [confirming, setConfirming] = useState(false);
   const { busy, error, setError, run } = useAction();
 
@@ -267,10 +260,22 @@ function CaseItem({
 
   return (
     <>
-      <h3 className="text-xl leading-snug font-bold tracking-[-0.03em]">
-        {item.title}
-      </h3>
-      <p className="mt-1.5 whitespace-pre-line text-muted">{item.result}</p>
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xl leading-snug font-bold tracking-[-0.03em]">
+            {item.title}
+          </h3>
+          <p className="mt-1.5 line-clamp-3 text-muted">{item.excerpt}</p>
+        </div>
+        {photo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photoUrl(String(photo.attrs?.id), "small", "owner")}
+            alt=""
+            className="size-20 shrink-0 rounded-2xl bg-face-deep object-cover sm:size-24"
+          />
+        )}
+      </div>
       {confirming ? (
         <div className="mt-4 rounded-2xl bg-white p-4 sm:p-5">
           <p className="font-semibold">

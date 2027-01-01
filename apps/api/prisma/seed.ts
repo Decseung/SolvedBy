@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
+import { parseCaseBody } from '../src/common/case-body.js';
 import { toSkillKeys } from '../src/common/skill-keys.js';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { type Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 
 // 누구나 아는 비밀번호로 계정을 만들기 때문에 실제 서비스에서는 실행하지 않는다.
 if (process.env.NODE_ENV === 'production') {
@@ -197,7 +198,40 @@ const verify = (userId: string, email: string) =>
 
 const passwordHash = await argon2.hash(SAMPLE_PASSWORD);
 
-for (const { key, case: problemCase, ...card } of samples) {
+/** 샘플 경험을 에디터로 쓴 글과 같은 모양으로 바꾼다. */
+function toCase({
+  title,
+  problem,
+  decision,
+  result,
+  myRole,
+}: (typeof samples)[number]['case']) {
+  const node = (type: string, text: string) => ({
+    type,
+    content: [{ type: 'text', text }],
+  });
+  const sections = [
+    ['상황', problem],
+    ['한 일', decision],
+    ['결과', result],
+    ['맡은 부분', myRole],
+  ];
+  const { content, excerpt } = parseCaseBody({
+    type: 'doc',
+    content: sections.flatMap(([heading, text]) => [
+      node('heading', heading),
+      node('paragraph', text),
+    ]),
+  });
+  return {
+    title,
+    excerpt,
+    body: { type: 'doc', content } as unknown as Prisma.InputJsonObject,
+  };
+}
+
+for (const { key, case: sample, ...card } of samples) {
+  const problemCase = toCase(sample);
   const number = key.charCodeAt(0) - 'a'.charCodeAt(0) + 1;
   const id = `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
   const contactEmail = `sample-${key}@example.com`;

@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { JobRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bodyOf } from './case-body.js';
 
 describe('지원자 카드 API', () => {
   let app: INestApplication<App>;
@@ -47,10 +48,8 @@ describe('지원자 카드 API', () => {
         cases: {
           create: {
             title: '경험',
-            problem: '상황',
-            decision: '판단',
-            result: '결과',
-            myRole: '역할',
+            body: bodyOf('상황', '결과'),
+            excerpt: '결과',
           },
         },
       },
@@ -78,7 +77,7 @@ describe('지원자 카드 API', () => {
   it('공개한 카드만 목록에 나온다', async () => {
     const { body } = await get(`/candidates?skill=${skill}`).expect(200);
     expect(body.total).toBe(1);
-    expect(body.items[0].result).toBe('결과');
+    expect(body.items[0].excerpt).toBe('결과');
     expect(body.items.map((c: { id: string }) => c.id)).toEqual([publicId]);
   });
 
@@ -106,7 +105,7 @@ describe('지원자 카드 API', () => {
   it('상세에 경험이 나온다', async () => {
     const { body } = await get(`/candidates/${publicId}`).expect(200);
     expect(body.cases).toHaveLength(1);
-    expect(body.cases[0].problem).toBe('상황');
+    expect(body.cases[0].body).toEqual(bodyOf('상황', '결과'));
   });
 
   it('목록과 상세 어디에도 연락처가 없다', async () => {

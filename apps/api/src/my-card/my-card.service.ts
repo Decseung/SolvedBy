@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { type BodyNode, parseCaseBody } from '../common/case-body.js';
 import { toSkillKeys } from '../common/skill-keys.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -108,24 +110,30 @@ export class MyCardService {
         where: { candidateId: card.id },
         _max: { position: true },
       });
-      await tx.problemCase.create({
+      const { id } = await tx.problemCase.create({
         data: {
-          ...dto,
+          title: dto.title,
+          body: {},
+          excerpt: '',
           candidateId: card.id,
           position: (last._max.position ?? -1) + 1,
         },
+        select: { id: true },
       });
+      await this.writeCase(tx, card.id, id, dto);
     });
     return this.find(userId);
   }
 
   async updateCase(userId: string, caseId: string, dto: SaveCaseDto) {
-    // 주인까지 조건에 넣어서, 남의 경험은 없는 경험과 똑같이 처리된다.
-    const { count } = await this.prisma.problemCase.updateMany({
-      where: { id: caseId, candidate: { userId } },
-      data: { ...dto, evidenceUrl: dto.evidenceUrl ?? null },
+    await this.withLockedCard(userId, async (tx, card) => {
+      // 주인까지 조건에 넣어서, 남의 경험은 없는 경험과 똑같이 처리된다.
+      const where = { id: caseId, candidateId: card.id };
+      if ((await tx.problemCase.count({ where })) === 0) {
+        throw new NotFoundException('해당 경험이 없습니다.');
+      }
+      await this.writeCase(tx, card.id, caseId, dto);
     });
-    if (count === 0) throw new NotFoundException('해당 경험이 없습니다.');
     return this.find(userId);
   }
 
@@ -143,6 +151,62 @@ export class MyCardService {
       }
     });
     return this.find(userId);
+  }
+
+  /** 글을 저장하고, 글에 들어간 사진을 이 경험의 것으로 묶는다. 글에서 뺀 사진은 지운다. */
+  private async writeCase(
+    tx: Prisma.TransactionClient,
+    candidateId: string,
+    caseId: string,
+    dto: SaveCaseDto,
+  ) {
+    const { content, photoIds, excerpt } = parseCaseBody(dto.body);
+    const photos = await tx.cardPhoto.findMany({
+      where: {
+        id: { in: photoIds },
+        candidateId,
+        OR: [{ caseId: null }, { caseId }],
+      },
+      select: { id: true, width: true, height: true },
+    });
+    const sizes = new Map(
+      photos.map(({ id, width, height }) => [id, { width, height }]),
+    );
+    if (sizes.size !== photoIds.length) {
+      throw new BadRequestException(
+        '찾을 수 없는 사진이 있습니다. 지우고 다시 올려 주세요.',
+      );
+    }
+    // 사진이 들어올 자리를 미리 비워 둘 수 있게 크기를 함께 적는다.
+    const body = {
+      type: 'doc',
+      content: content.map((node): BodyNode =>
+        node.type === 'photo'
+          ? {
+              ...node,
+              attrs: { ...node.attrs, ...sizes.get(String(node.attrs?.id)) },
+            }
+          : node,
+      ),
+    };
+    await tx.problemCase.update({
+      where: { id: caseId },
+      data: {
+        title: dto.title,
+        excerpt,
+        body: body as unknown as Prisma.InputJsonObject,
+      },
+      select: { id: true },
+    });
+    await tx.cardPhoto.deleteMany({
+      where: { caseId, id: { notIn: photoIds } },
+    });
+    for (const [position, id] of photoIds.entries()) {
+      await tx.cardPhoto.updateMany({
+        where: { id },
+        data: { caseId, position },
+      });
+    }
   }
 
   /**

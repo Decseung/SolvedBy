@@ -13,6 +13,7 @@ import { ModerationModule } from './moderation/moderation.module.js';
 import { MyCardModule } from './my-card/my-card.module.js';
 import { OfferReportsModule } from './offer-reports/offer-reports.module.js';
 import { OffersModule } from './offers/offers.module.js';
+import { PhotosModule } from './photos/photos.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
 
@@ -24,6 +25,7 @@ import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
     AuthModule,
     CandidatesModule,
     MyCardModule,
+    PhotosModule,
     CompanyModule,
     CompanyVerificationModule,
     OffersModule,

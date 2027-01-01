@@ -9,6 +9,7 @@ import { setupApp } from '../src/app.setup.js';
 import type { UserRole } from '../src/generated/prisma/enums.js';
 import { type Mail, MailSender } from '../src/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bodyOf } from './case-body.js';
 
 const password = 'long-password-1';
 
@@ -77,10 +78,8 @@ describe('카드·오퍼 내리기와 계정 정지', () => {
                   cases: {
                     create: {
                       title: '전시',
-                      problem: '상황',
-                      decision: '한 일',
-                      result: '결과',
-                      myRole: '맡은 일',
+                      body: bodyOf('상황', '결과'),
+                      excerpt: '결과',
                     },
                   },
                 },

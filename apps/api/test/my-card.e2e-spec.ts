@@ -181,6 +181,22 @@ describe('내 카드', () => {
     await me.get().expect(404);
   });
 
+  it('세부 직무는 큰 직무에 맞아야 하고, 빼고 저장하면 비워진다', async () => {
+    const me = await loginAs();
+    const first = await me.put('', card).expect(200);
+    expect(first.body.jobDetail).toBeNull();
+    const picked = await me.put('', { ...card, jobDetail: 'cs' }).expect(200);
+    expect(picked.body.jobDetail).toBe('cs');
+
+    await me.put('', { ...card, jobDetail: 'backend' }).expect(400);
+    await me.put('', { ...card, jobDetail: '' }).expect(400);
+    expect((await me.get()).body.jobDetail).toBe('cs');
+
+    const moved = await me.put('', { ...card, jobRole: 'OTHER' }).expect(200);
+    expect(moved.body.jobDetail).toBeNull();
+    await me.put('', { ...card, jobDetail: null }).expect(200);
+  });
+
   it('위험한 링크와 빈 내용은 거절하고, 링크는 다시 비울 수 있다', async () => {
     const me = await loginAs();
     await me.put('', card).expect(200);

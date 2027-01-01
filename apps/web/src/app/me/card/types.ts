@@ -9,6 +9,8 @@ export interface MyCard extends CandidateDetail {
 export interface BasicValues {
   displayName: string;
   jobRole: JobRole | "";
+  /** 세부 직무 코드. 고르지 않았으면 빈 문자열 */
+  jobDetail: string;
   headline: string;
   /** 쉼표로 구분한 입력 그대로 */
   skills: string;
@@ -18,6 +20,7 @@ export interface BasicValues {
 export const basicValues = (card: MyCard | null): BasicValues => ({
   displayName: card?.displayName ?? "",
   jobRole: card?.jobRole ?? "",
+  jobDetail: card?.jobDetail ?? "",
   headline: card?.headline ?? "",
   skills: card?.skills.join(", ") ?? "",
   contactEmail: card?.contactEmail ?? "",

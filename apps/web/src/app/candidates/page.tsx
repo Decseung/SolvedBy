@@ -4,15 +4,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Byline } from "@/components/byline";
 import { getCandidates } from "@/lib/api";
-import { isJobRole, JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { isJobDetail, isJobRole, jobLabel, type JobRole } from "@/lib/job-role";
 import { RolePicker } from "./role-picker";
 
-export const metadata: Metadata = { title: "신입들이 해본 일" };
+export const metadata: Metadata = { title: "이런 일을 해봤어요" };
 
 const PAGE_SIZE = 12;
 
 interface Filter {
   jobRole?: JobRole;
+  jobDetail?: string;
   skill?: string;
   page: number;
 }
@@ -23,16 +24,20 @@ function readFilter(
 ): Filter {
   const page = Number(params.page);
   const skill = typeof params.skill === "string" ? params.skill.trim() : "";
+  const { jobRole, jobDetail } = params;
+  const role = isJobRole(jobRole) ? jobRole : undefined;
   return {
-    jobRole: isJobRole(params.jobRole) ? params.jobRole : undefined,
+    jobRole: role,
+    jobDetail: role && isJobDetail(role, jobDetail) ? jobDetail : undefined,
     skill: skill.slice(0, 50) || undefined,
     page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
   };
 }
 
-function listHref({ jobRole, skill, page }: Partial<Filter>) {
+function listHref({ jobRole, jobDetail, skill, page }: Partial<Filter>) {
   const params = new URLSearchParams();
   if (jobRole) params.set("jobRole", jobRole);
+  if (jobDetail) params.set("jobDetail", jobDetail);
   if (skill) params.set("skill", skill);
   if (page && page > 1) params.set("page", String(page));
   const query = params.toString();
@@ -44,7 +49,7 @@ export default function CandidatesPage({
 }: PageProps<"/candidates">) {
   return (
     <>
-      <h1 className="display text-[32px] md:text-[44px]">신입들이 해본 일</h1>
+      <h1 className="display text-[32px] md:text-[44px]">이런 일을 해봤어요</h1>
       <Suspense fallback={<Skeleton />}>
         <Browse searchParams={searchParams} />
       </Suspense>
@@ -58,29 +63,21 @@ async function Browse({
   searchParams,
 }: Pick<PageProps<"/candidates">, "searchParams">) {
   const filter = readFilter(await searchParams);
-  const { jobRole, skill } = filter;
-  const roles: [JobRole | undefined, string][] = [
-    [undefined, "전체"],
-    ...(Object.entries(JOB_ROLES) as [JobRole, string][]),
-  ];
+  const { jobRole, jobDetail, skill } = filter;
 
   return (
     <>
       <div className={bar}>
-        <RolePicker
-          filtered={jobRole !== undefined}
-          roles={roles.map(([role, label]) => ({
-            href: listHref({ jobRole: role, skill }),
-            label,
-            current: role === jobRole,
-          }))}
-        />
+        <RolePicker jobRole={jobRole} jobDetail={jobDetail} skill={skill} />
         <Form
           action="/candidates"
           key={skill ?? ""}
           className="flex h-[60px] items-center rounded-2xl bg-face pr-2 pl-5 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-brand md:max-w-[460px] md:grow"
         >
           {jobRole && <input type="hidden" name="jobRole" value={jobRole} />}
+          {jobDetail && (
+            <input type="hidden" name="jobDetail" value={jobDetail} />
+          )}
           <label htmlFor="skill" className="shrink-0 text-base font-[650]">
             잘 다루는 것
           </label>
@@ -135,7 +132,7 @@ async function Results({ filter }: { filter: Filter }) {
         )}
         {(pastEnd || filtered) && (
           <Link
-            href={pastEnd ? listHref({ jobRole, skill }) : "/candidates"}
+            href={pastEnd ? listHref({ ...filter, page: 1 }) : "/candidates"}
             className="button mt-7 bg-face-deep hover:bg-line"
           >
             {pastEnd ? "첫 쪽 보기" : "전체 카드 보기"}
@@ -176,7 +173,9 @@ async function Results({ filter }: { filter: Filter }) {
               )}
               <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-7 text-base">
                 <Byline name={card.displayName} className="font-[650]" />
-                <span className="text-muted">{JOB_ROLES[card.jobRole]}</span>
+                <span className="text-muted">
+                  {jobLabel(card.jobRole, card.jobDetail)}
+                </span>
               </span>
             </Link>
           </li>

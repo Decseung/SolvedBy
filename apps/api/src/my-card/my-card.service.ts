@@ -31,7 +31,12 @@ export class MyCardService {
   }
 
   async save(userId: string, dto: SaveCardDto) {
-    const data = { ...dto, skillKeys: toSkillKeys(dto.skills) };
+    const data = {
+      ...dto,
+      // 빠졌으면 지운다. 그대로 두면 큰 직무만 바꿨을 때 옛 세부 직무가 남는다.
+      jobDetail: dto.jobDetail ?? null,
+      skillKeys: toSkillKeys(dto.skills),
+    };
     await this.prisma.candidate.upsert({
       where: { userId },
       create: { ...data, userId },

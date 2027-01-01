@@ -20,6 +20,8 @@ const NO_REFRESH = [
   "/auth/signup",
   "/auth/refresh",
   "/auth/logout",
+  "/auth/oauth/pending",
+  "/auth/oauth/signup",
 ];
 
 const expiredListeners = new Set<() => void>();

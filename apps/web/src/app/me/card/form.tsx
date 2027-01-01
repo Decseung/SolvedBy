@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { ApiError } from "@/lib/client-api";
 
-const inputClass =
+export const inputClass =
   "mt-2 block min-h-[52px] w-full rounded-2xl bg-face px-4 placeholder:text-hint focus-visible:bg-white focus-visible:outline-offset-0";
 const disabled =
   "disabled:cursor-default disabled:bg-face-deep disabled:text-muted disabled:active:transform-none";

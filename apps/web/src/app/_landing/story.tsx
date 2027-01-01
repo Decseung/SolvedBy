@@ -112,7 +112,7 @@ export function Story() {
                   내 경험 써보기
                 </a>
                 <Link href="/candidates" className={`${s.button} ${s.plain}`}>
-                  지원자 보기
+                  카드 둘러보기
                 </Link>
               </div>
             </div>
@@ -159,7 +159,7 @@ function Stage({ step }: { step: number }) {
     inert: step !== index,
   });
   // 마지막 장면의 창은 오퍼를 보낸 기업이 보는 화면이다.
-  const tabs = step < 4 ? ["내 카드", "오퍼"] : ["지원자 보기", "보낸 오퍼"];
+  const tabs = step < 4 ? ["내 카드", "오퍼"] : ["카드 둘러보기", "보낸 오퍼"];
   return (
     <div className={s.stage} role="group" aria-label="예시 화면">
       <div className={s.ground}>

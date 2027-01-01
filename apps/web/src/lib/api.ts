@@ -5,6 +5,8 @@ export interface CandidateCard {
   id: string;
   displayName: string;
   jobRole: JobRole;
+  /** 세부 직무 코드. 고르지 않았으면 null */
+  jobDetail: string | null;
   headline: string;
   skills: string[];
   createdAt: string;
@@ -44,6 +46,7 @@ const request = (path: string) =>
 
 export async function getCandidates(query: {
   jobRole?: JobRole;
+  jobDetail?: string;
   skill?: string;
   page?: number;
   pageSize?: number;

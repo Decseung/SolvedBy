@@ -4,10 +4,12 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
+  IsOptional,
   IsString,
   Length,
   MaxLength,
 } from 'class-validator';
+import { IsJobDetail } from '../../common/job-details.js';
 import { Trim } from '../../common/trim.decorator.js';
 import { JobRole } from '../../generated/prisma/enums.js';
 
@@ -19,6 +21,10 @@ export class SaveCardDto {
 
   @IsEnum(JobRole)
   jobRole: JobRole;
+
+  @IsOptional()
+  @IsJobDetail()
+  jobDetail?: string | null;
 
   @Trim()
   @IsString()

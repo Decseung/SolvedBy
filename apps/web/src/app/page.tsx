@@ -41,7 +41,7 @@ export default function Home() {
               방금 올라온 카드예요
             </h2>
             <Link href="/candidates" className={s.textLink}>
-              지원자 모두 보기
+              카드 모두 보기
               <Arrow />
             </Link>
           </div>
@@ -95,7 +95,7 @@ export default function Home() {
               <p>해본 일부터 읽어 보세요.</p>
             </div>
             <Link href="/candidates" className={`${s.button} ${s.plain}`}>
-              지원자 보기
+              카드 둘러보기
             </Link>
           </div>
         </section>
@@ -107,7 +107,7 @@ export default function Home() {
           <p>해본 일로 만나는 신입과 기업</p>
         </div>
         <nav aria-label="바닥 메뉴">
-          <Link href="/candidates">지원자 보기</Link>
+          <Link href="/candidates">카드 둘러보기</Link>
           <a href="https://github.com/Decseung/SolvedBy">GitHub</a>
         </nav>
       </footer>

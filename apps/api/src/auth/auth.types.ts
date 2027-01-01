@@ -11,6 +11,11 @@ export interface AccessPayload {
   role: UserRole;
 }
 
+export interface SessionTokens {
+  access: string;
+  refresh: string;
+}
+
 export interface AuthRequest extends Request {
   user?: AuthUser;
 }

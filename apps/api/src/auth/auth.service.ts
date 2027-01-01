@@ -11,9 +11,11 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { UserRole } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { REFRESH_TTL_MS, REUSE_GRACE_MS } from './auth.constants.js';
-import type { AccessPayload, AuthUser } from './auth.types.js';
+import type { AccessPayload, AuthUser, SessionTokens } from './auth.types.js';
+import { AccountTypeDto } from './dto/account-type.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { SignupDto } from './dto/signup.dto.js';
+import type { SocialAccount } from './oauth/oauth.types.js';
 
 const publicUser = {
   id: true,
@@ -25,9 +27,15 @@ const publicUser = {
 const hashToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 
+const accountType = ({ role, companyName }: AccountTypeDto) => ({
+  role,
+  ...(role === UserRole.COMPANY &&
+    companyName && { company: { create: { name: companyName } } }),
+});
+
 @Injectable()
 export class AuthService {
-  // 없는 이메일이어도 똑같이 비밀번호 검사를 해서, 응답 시간으로 가입 여부를 알 수 없게 한다.
+  // 없는 이메일이거나 비밀번호가 없는 소셜 계정이어도 똑같이 비밀번호 검사를 해서, 응답 시간으로 가입 여부를 알 수 없게 한다.
   private readonly dummyHash = argon2.hash(randomUUID());
 
   constructor(
@@ -39,13 +47,7 @@ export class AuthService {
     const passwordHash = await argon2.hash(password);
     try {
       const user = await this.prisma.user.create({
-        data: {
-          email,
-          passwordHash,
-          role,
-          ...(role === UserRole.COMPANY &&
-            companyName && { company: { create: { name: companyName } } }),
-        },
+        data: { email, passwordHash, ...accountType({ role, companyName }) },
         select: publicUser,
       });
       return { user, tokens: await this.startSession(user) };
@@ -67,13 +69,56 @@ export class AuthService {
       found?.passwordHash ?? (await this.dummyHash),
       password,
     );
-    if (!found || !matches) {
+    if (!found?.passwordHash || !matches) {
       throw new UnauthorizedException(
         '이메일 또는 비밀번호가 올바르지 않습니다.',
       );
     }
     const { passwordHash: _, ...user } = found;
     return { user, tokens: await this.startSession(user) };
+  }
+
+  /** 이미 연결된 소셜 계정이면 로그인시키고, 처음 온 계정이면 null */
+  async loginWithSocial({
+    provider,
+    providerAccountId,
+  }: SocialAccount): Promise<SessionTokens | null> {
+    const linked = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId },
+      },
+      select: { user: { select: { id: true, role: true } } },
+    });
+    return linked && this.startSession(linked.user);
+  }
+
+  async signupWithSocial(
+    { provider, providerAccountId, email }: SocialAccount,
+    type: AccountTypeDto,
+  ) {
+    try {
+      // 회원과 연결을 한 번에 저장한다. 하나라도 겹치면 둘 다 저장되지 않는다.
+      const user = await this.prisma.user.create({
+        data: {
+          email,
+          ...accountType(type),
+          oauthAccounts: { create: { provider, providerAccountId } },
+        },
+        select: publicUser,
+      });
+      return { user, tokens: await this.startSession(user) };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      throw new ConflictException(
+        email && (await this.isEmailTaken(email))
+          ? '이미 가입된 이메일입니다.'
+          : '이미 가입된 계정입니다. 다시 로그인해 주세요.',
+      );
+    }
+  }
+
+  async isEmailTaken(email: string) {
+    return (await this.prisma.user.count({ where: { email } })) > 0;
   }
 
   async refresh(token: string | undefined) {
@@ -127,7 +172,7 @@ export class AuthService {
     return user;
   }
 
-  private async startSession(user: AuthUser) {
+  private async startSession(user: AuthUser): Promise<SessionTokens> {
     return {
       access: await this.signAccess(user),
       refresh: await this.createRefreshToken(

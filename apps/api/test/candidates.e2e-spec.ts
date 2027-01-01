@@ -42,6 +42,7 @@ describe('지원자 카드 API', () => {
         ...base,
         user: { create: account('open') },
         jobRole: 'DEVELOPMENT',
+        jobDetail: 'backend',
         isPublished: true,
         cases: {
           create: {
@@ -88,6 +89,16 @@ describe('지원자 카드 API', () => {
     expect(miss.body.total).toBe(0);
   });
 
+  it('세부 직무로 거르고, 목록과 상세에서 보여준다', async () => {
+    const list = `/candidates?skill=${skill}&jobRole=DEVELOPMENT`;
+    const hit = await get(`${list}&jobDetail=backend`).expect(200);
+    const miss = await get(`${list}&jobDetail=frontend`).expect(200);
+    expect(hit.body.items[0].jobDetail).toBe('backend');
+    expect(miss.body.total).toBe(0);
+    const detail = await get(`/candidates/${publicId}`).expect(200);
+    expect(detail.body.jobDetail).toBe('backend');
+  });
+
   it.each(Object.values(JobRole))('직무 값을 받는다: %s', async (value) => {
     await get(`/candidates?jobRole=${value}`).expect(200);
   });
@@ -116,6 +127,11 @@ describe('지원자 카드 API', () => {
     '/candidates?pageSize=999',
     '/candidates?jobRole=CHEF',
     '/candidates?jobRole=FRONTEND',
+    '/candidates?jobDetail=backend',
+    '/candidates?jobRole=DESIGN&jobDetail=backend',
+    '/candidates?jobRole=DESIGN&jobDetail=toString',
+    '/candidates?jobRole=OTHER&jobDetail=',
+    '/candidates?jobRole=DEVELOPMENT&jobDetail=backend&jobDetail=ai',
     '/candidates?unknown=1',
   ])('잘못된 요청은 400이다: %s', async (path) => {
     await get(path).expect(400);

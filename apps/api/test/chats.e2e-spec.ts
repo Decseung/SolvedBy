@@ -407,6 +407,156 @@ describe('대화', () => {
     expect(await line.closed).toBe(4401);
   });
 
+  describe('커피챗', () => {
+    const inDays = (days: number) => {
+      const date = new Date(Date.now() + days * 86_400_000);
+      date.setUTCSeconds(0, 0);
+      return date.toISOString();
+    };
+    const ask = (member: Member, chatId: string, body: object = {}) =>
+      member.call('post', `/chats/${chatId}/coffee-chats`, {
+        mode: 'ONLINE',
+        slots: [inDays(2), inDays(1)],
+        clientId: randomUUID(),
+        ...body,
+      });
+    const answer = (
+      member: Member,
+      chatId: string,
+      coffeeId: string,
+      body: object,
+    ) => member.call('put', `/chats/${chatId}/coffee-chats/${coffeeId}`, body);
+    const accepted = () => newChat({ status: 'ACCEPTED' });
+    const lastText = async (member: Member, id: string) =>
+      (await member.call('get', `/chats/${id}/messages`)).body.items.at(-1)
+        .text as string;
+
+    it('요청하면 상대가 시간을 하나 골라 정한다', async () => {
+      const { id, me, hr } = await accepted();
+      const sent = await ask(hr, id, {
+        mode: 'IN_PERSON',
+        place: '  성수역 앞 카페 ',
+      }).expect(201);
+      expect(sent.body.coffeeChat).toMatchObject({
+        isMine: true,
+        status: 'PENDING',
+        place: '성수역 앞 카페',
+        slots: [inDays(1), inDays(2)],
+      });
+      const { body } = await me.call('get', `/chats/${id}`);
+      expect(body).toMatchObject({ unread: 1, coffeeChat: { isMine: false } });
+      expect(await lastText(me, id)).toContain('만나서 · 성수역 앞 카페');
+
+      const coffeeId = body.coffeeChat.id as string;
+      await answer(me, id, coffeeId, {
+        action: 'ACCEPT',
+        slot: inDays(5),
+      }).expect(409);
+      await answer(me, id, coffeeId, { action: 'ACCEPT' }).expect(400);
+      const picked = await answer(me, id, coffeeId, {
+        action: 'ACCEPT',
+        slot: inDays(2),
+      }).expect(200);
+      expect(picked.body.coffeeChat).toMatchObject({
+        status: 'ACCEPTED',
+        pickedAt: inDays(2),
+      });
+      expect(await lastText(hr, id)).toContain('커피챗 시간을 정했어요.');
+      // 이미 답했으면 거절로 바꿀 수 없다. 못 가게 되면 취소한다.
+      await answer(me, id, coffeeId, { action: 'DECLINE' }).expect(409);
+      const canceled = await answer(hr, id, coffeeId, {
+        action: 'CANCEL',
+      }).expect(200);
+      expect(canceled.body.coffeeChat).toBeNull();
+      expect(await lastText(me, id)).toContain('커피챗을 취소했어요.');
+    });
+
+    it('거절하면 다시 요청할 수 있고, 내 요청에는 답할 수 없다', async () => {
+      const { id, me, hr } = await accepted();
+      const first = (await ask(me, id)).body.coffeeChat.id as string;
+      await answer(me, id, first, {
+        action: 'ACCEPT',
+        slot: inDays(1),
+      }).expect(409);
+      await answer(hr, id, first, { action: 'CANCEL' }).expect(409);
+      await ask(hr, id).expect(409);
+      await answer(hr, id, first, { action: 'DECLINE' }).expect(200);
+      await answer(hr, id, first, { action: 'DECLINE' }).expect(409);
+      await ask(hr, id).expect(201);
+    });
+
+    it('동시에 요청해도 하나만 생기고, 같은 요청은 한 번만 저장한다', async () => {
+      const { id, me, hr } = await accepted();
+      const clientId = randomUUID();
+      const both = await Promise.all([ask(me, id, { clientId }), ask(hr, id)]);
+      expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+      const other = await accepted();
+      const again = { clientId: randomUUID() };
+      await ask(other.me, other.id, again).expect(201);
+      await ask(other.me, other.id, again).expect(201);
+      const where = { offerId: other.id };
+      expect(await prisma.coffeeChat.count({ where })).toBe(1);
+      expect(await prisma.chatMessage.count({ where })).toBe(1);
+    });
+
+    it.each([
+      ['지난 시간', { slots: [inDays(-1)] }],
+      ['너무 먼 시간', { slots: [inDays(61)] }],
+      ['없는 날짜', { slots: ['2027-13-01T10:00:00.000Z'] }],
+      ['시간대가 없는 시간', { slots: ['2099-01-01T10:00'] }],
+      ['같은 시간 두 번', { slots: [inDays(1), inDays(1)] }],
+      ['시간 없음', { slots: [] }],
+      ['시간 여섯 개', { slots: [1, 2, 3, 4, 5, 6].map(inDays) }],
+      ['장소 없이 만나기', { mode: 'IN_PERSON' }],
+    ])('틀린 요청은 받지 않는다: %s', async (_, wrong) => {
+      const { id, me } = await accepted();
+      await ask(me, id, wrong).expect(400);
+      // 메시지도 남지 않는다.
+      expect((await me.call('get', `/chats/${id}`)).body.messageCount).toBe(0);
+    });
+
+    it('답하지 않은 오퍼에서는 답할 기한 안에서만 잡고, 기업이 먼저 요청하지 못한다', async () => {
+      const { id, me, hr } = await newChat({
+        expiresAt: new Date(Date.now() + 3 * 86_400_000),
+      });
+      await ask(hr, id).expect(409);
+      await ask(me, id, { slots: [inDays(4)] }).expect(400);
+      await ask(me, id, { slots: [inDays(2)] }).expect(201);
+    });
+
+    it('시간이 모두 지난 요청은 사라지고 새로 요청할 수 있다', async () => {
+      const { id, me, hr } = await accepted();
+      const coffeeId = (await ask(me, id)).body.coffeeChat.id as string;
+      await prisma.coffeeChat.update({
+        where: { id: coffeeId },
+        data: { slots: [inDays(-1)] },
+      });
+      await answer(hr, id, coffeeId, {
+        action: 'ACCEPT',
+        slot: inDays(-1),
+      }).expect(409);
+      expect((await hr.call('get', `/chats/${id}`)).body.coffeeChat).toBeNull();
+      await ask(hr, id).expect(201);
+    });
+
+    it('대화를 끝내면 커피챗도 취소되고, 다른 사람은 답할 수 없다', async () => {
+      const { id, me, hr } = await accepted();
+      const coffeeId = (await ask(me, id)).body.coffeeChat.id as string;
+      const stranger = await accepted();
+      await answer(stranger.hr, id, coffeeId, { action: 'DECLINE' }).expect(
+        404,
+      );
+      await answer(stranger.hr, stranger.id, coffeeId, {
+        action: 'DECLINE',
+      }).expect(409);
+      const path = `/chats/${id}/closed`;
+      await hr.call('put', path, { isClosed: true }).expect(200);
+      await answer(hr, id, coffeeId, { action: 'DECLINE' }).expect(409);
+      const { body } = await hr.call('put', path, { isClosed: false });
+      expect(body).toMatchObject({ blocked: null, coffeeChat: null });
+    });
+  });
+
   describe('메일', () => {
     const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
     const sendDue = (minutes: number) =>

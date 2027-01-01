@@ -213,7 +213,7 @@ function ChatList({
         </div>
       ) : (
         <>
-          <ul className="mt-3 grid gap-1">
+          <ul className="mt-3 grid grid-cols-1 gap-1">
             {data.items.map((chat) => (
               <li key={chat.id}>
                 <Link

@@ -23,6 +23,25 @@ export interface Chat {
     | null;
 }
 
+/** 답을 기다리거나 시간이 정해진 커피챗 */
+export interface CoffeeChat {
+  id: string;
+  mode: "ONLINE" | "IN_PERSON";
+  place: string | null;
+  status: "PENDING" | "ACCEPTED";
+  /** 아직 지나지 않은 시간만 온다. */
+  slots: string[];
+  pickedAt: string | null;
+  /** 내가 요청했는지 */
+  isMine: boolean;
+}
+
+export interface ChatDetail extends Chat {
+  coffeeChat: CoffeeChat | null;
+  /** 커피챗 시간은 이때보다 앞이어야 한다. */
+  coffeeChatUntil: string;
+}
+
 export interface ChatListItem extends Chat {
   lastMessage: Pick<ChatMessage, "sender" | "text">;
 }
@@ -43,6 +62,22 @@ const time = formatter({ hour: "numeric", minute: "2-digit" });
 const day = formatter({ month: "long", day: "numeric", weekday: "short" });
 const shortDay = formatter({ month: "long", day: "numeric" });
 
+const slot = formatter({
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const SEOUL_MS = 9 * 60 * 60 * 1000;
+/** 날짜 입력 칸의 값과 서로 바꾼다. 다른 시간대에서 열어도 한국 시각으로 고른다. */
+export const toSeoulInput = (time: number) =>
+  new Date(time + SEOUL_MS).toISOString().slice(0, 16);
+export const fromSeoulInput = (value: string) =>
+  new Date(`${value}:00+09:00`).toISOString();
+
+export const formatSlot = (iso: string) => slot.format(new Date(iso));
 export const formatTime = (iso: string) => time.format(new Date(iso));
 export const formatDay = (iso: string) => day.format(new Date(iso));
 /** 오늘이면 시각, 아니면 날짜 */

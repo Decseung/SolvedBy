@@ -17,6 +17,7 @@ import { AuthService } from './auth.service.js';
 import { MailModule } from '../mail/mail.module.js';
 import { EmailCodesController } from './email-codes/email-codes.controller.js';
 import { EmailCodesService } from './email-codes/email-codes.service.js';
+import { ExpiredRecordsService } from './expired-records.service.js';
 import { OAuthClient } from './oauth/oauth-client.js';
 import { OAUTH_PROVIDERS, oauthProviders } from './oauth/oauth-providers.js';
 import { OAuthRedirects } from './oauth/oauth-redirects.js';
@@ -54,6 +55,7 @@ import { RolesGuard } from './roles.guard.js';
     AuthCookies,
     EmailCodesService,
     PasswordResetsService,
+    ExpiredRecordsService,
     OAuthService,
     OAuthClient,
     OAuthTokens,

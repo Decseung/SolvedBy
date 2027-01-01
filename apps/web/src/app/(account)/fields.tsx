@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { SessionUser } from "@/lib/session";
 
 type Role = SessionUser["role"];
@@ -52,6 +53,37 @@ export function RoleField({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** 가입 버튼 바로 위에서 나이를 확인하고 무엇을 받는지 알려준다. */
+export function AgeField({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+        <input
+          type="checkbox"
+          required
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="size-5 shrink-0 accent-brand"
+        />
+        만 14세 이상이에요
+      </label>
+      <p className="text-base text-muted">
+        가입하면 적은 내용을 로그인과 오퍼 연결에 쓰고, 탈퇴하면 지워요.{" "}
+        {/* 적던 내용이 사라지지 않게 새 탭에서 연다. */}
+        <Link href="/privacy" target="_blank" className={linkClass}>
+          개인정보 처리방침
+        </Link>
+      </p>
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import {
+  Equals,
   IsEnum,
   IsString,
   MaxLength,
@@ -23,4 +24,8 @@ export class AccountTypeDto {
   @MinLength(1)
   @MaxLength(100)
   companyName?: string;
+
+  /** 만 14세 미만은 보호자 동의를 받아야 해서 가입을 받지 않는다. 저장하지는 않는다. */
+  @Equals(true, { message: '만 14세 이상만 가입할 수 있습니다.' })
+  isOver14: true;
 }

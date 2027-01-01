@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Byline } from "@/components/byline";
 import { CompanyAbout } from "@/components/company-about";
@@ -137,6 +137,33 @@ function Terms({ offer }: { offer: Offer }) {
   );
 }
 
+/** 연락처를 기업에 넘기기 전에 법에서 알리라고 정한 다섯 가지를 보여준다. */
+function ContactConsent({ companyName }: { companyName: string }) {
+  const facts = [
+    ["받는 곳", companyName],
+    ["넘기는 것", "카드에 적은 연락 이메일"],
+    ["쓰는 곳", "채용 연락"],
+    ["보관", "채용이 끝날 때까지"],
+  ];
+  return (
+    <>
+      <p className="font-semibold">내 연락처를 기업에 알려 줄까요?</p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {facts.map(([label, text]) => (
+          <Fragment key={label}>
+            <dt className="text-muted">{label}</dt>
+            <dd className="min-w-0 break-words">{text}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <p className="mt-2 text-base text-muted">
+        동의하지 않아도 되지만, 그러면 오퍼를 수락할 수 없어요. 수락한 답은 바꿀
+        수 없어요.
+      </p>
+    </>
+  );
+}
+
 const panel = "rounded-[28px] p-5 sm:p-7";
 
 export function ReceivedOfferItem({
@@ -239,11 +266,14 @@ export function ReceivedOfferItem({
       {offer.status === "PENDING" &&
         (confirming !== undefined ? (
           <div className="mt-5 rounded-2xl bg-face p-4 sm:p-5">
-            <p>
-              {confirming
-                ? `수락하면 내 연락 이메일이 ${offer.company.name}에 공개돼요. 되돌릴 수 없어요.`
-                : `거절하면 되돌릴 수 없고, ${offer.company.name}에서 다시 제안할 수 없어요.`}
-            </p>
+            {confirming ? (
+              <ContactConsent companyName={offer.company.name} />
+            ) : (
+              <p>
+                거절하면 되돌릴 수 없고, {offer.company.name}에서 다시 제안할 수
+                없어요.
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -254,7 +284,7 @@ export function ReceivedOfferItem({
                 {sending
                   ? "저장하는 중…"
                   : confirming
-                    ? "연락처 공개하고 수락"
+                    ? "동의하고 수락"
                     : "거절하기"}
               </button>
               <button

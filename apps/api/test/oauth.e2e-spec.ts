@@ -137,7 +137,7 @@ describe('소셜 로그인', () => {
     request(app.getHttpServer())
       .post('/auth/oauth/signup')
       .set('Cookie', cookie)
-      .send(body);
+      .send({ isOver14: true, ...body });
   const rawCookies = (res: request.Response) =>
     (res.headers['set-cookie'] ?? []) as unknown as string[];
   /** 지우라는 쿠키를 뺀, 브라우저에 남을 쿠키 */
@@ -249,6 +249,7 @@ describe('소셜 로그인', () => {
           email: `${name}@${run}.example.com`,
           password: 'correct-horse-battery',
           role: 'CANDIDATE',
+          isOver14: true,
         })
         .expect(201);
       return { id: res.body.id as string, cookie: kept(res) };

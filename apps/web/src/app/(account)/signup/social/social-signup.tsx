@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/client-api";
 import { type SessionUser, useSession } from "@/lib/session";
 import { destination, safeNext } from "../../destination";
 import {
+  AgeField,
   CompanyField,
   linkClass,
   RoleField,
@@ -50,6 +51,7 @@ export function SocialSignup() {
   const [attempt, setAttempt] = useState(0);
   const [role, setRole] = useState<SessionUser["role"] | null>(null);
   const [companyName, setCompanyName] = useState("");
+  const [isOver14, setIsOver14] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState(false);
@@ -84,7 +86,7 @@ export function SocialSignup() {
       setUser(
         await api<SessionUser>("/auth/oauth/signup", {
           method: "POST",
-          body: { role, ...(role === "COMPANY" && { companyName }) },
+          body: { role, isOver14, ...(role === "COMPANY" && { companyName }) },
         }),
       );
     } catch (cause) {
@@ -169,6 +171,7 @@ export function SocialSignup() {
         {role === "COMPANY" && (
           <CompanyField value={companyName} onChange={setCompanyName} />
         )}
+        <AgeField checked={isOver14} onChange={setIsOver14} />
         {error && (
           <p role="alert" className="text-base font-medium text-danger">
             {error}

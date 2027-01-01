@@ -36,7 +36,10 @@ const toPublicUser = ({
   verifiedEmails: verifiedEmails.map(({ email }) => email),
 });
 
-const accountType = ({ role, companyName }: AccountTypeDto) => ({
+const accountType = ({
+  role,
+  companyName,
+}: Pick<AccountTypeDto, 'role' | 'companyName'>) => ({
   role,
   ...(role === UserRole.COMPANY &&
     companyName && { company: { create: { name: companyName } } }),

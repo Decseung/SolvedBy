@@ -319,6 +319,7 @@ describe('기업 확인', () => {
         email: `x@${domain}`,
         password: 'long-password-1',
         role: 'CANDIDATE',
+        isOver14: true,
         isAdmin: true,
       })
       .expect(400);

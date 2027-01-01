@@ -6,15 +6,12 @@ import {
 } from '@nestjs/common';
 import { isUniqueViolation } from '../common/is-unique-violation.js';
 import { oneSnapshot } from '../common/one-snapshot.js';
+import { FindReportsDto } from '../common/report.dto.js';
 import { CompanyVerificationService } from '../company-verification/company-verification.service.js';
 import { ReportStatus } from '../generated/prisma/enums.js';
 import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  FindReportsDto,
-  ReportOfferDto,
-  ReviewReportDto,
-} from './dto/offer-report.dto.js';
+import { ReportOfferDto, ReviewReportDto } from './dto/offer-report.dto.js';
 
 @Injectable()
 export class OfferReportsService {

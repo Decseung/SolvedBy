@@ -60,23 +60,31 @@ export class SavedCardsService {
     });
   }
 
-  /** 저장했거나 오퍼를 보낸 카드만 돌려준다. */
+  /** 저장했거나 오퍼를 보냈거나 신고한 카드만 돌려준다. */
   async findStates(userId: string, ids: string[]) {
     const companyId = await this.companyIdOf(userId);
-    const [saved, offers] = await Promise.all([
+    const [saved, offers, reports] = await Promise.all([
       this.prisma.savedCard.findMany({
         where: { companyId, candidateId: { in: ids } },
         select: { candidateId: true },
       }),
       this.offers.findByCards(companyId, ids),
+      this.prisma.cardReport.findMany({
+        where: { companyId, candidateId: { in: ids } },
+        select: { candidateId: true, status: true },
+      }),
     ]);
     const savedIds = new Set(saved.map(({ candidateId }) => candidateId));
+    const reported = new Map(
+      reports.map(({ candidateId, status }) => [candidateId, { status }]),
+    );
     return ids
-      .filter((id) => savedIds.has(id) || offers.has(id))
+      .filter((id) => savedIds.has(id) || offers.has(id) || reported.has(id))
       .map((candidateId) => ({
         candidateId,
         isSaved: savedIds.has(candidateId),
         offer: offers.get(candidateId) ?? null,
+        report: reported.get(candidateId) ?? null,
       }));
   }
 

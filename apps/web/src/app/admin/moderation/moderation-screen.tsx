@@ -4,7 +4,12 @@ import { type ReactNode, useState } from "react";
 import { plainButton, secondaryButton, useAction } from "@/app/me/card/form";
 import type { ProblemCase } from "@/lib/api";
 import { api } from "@/lib/client-api";
-import { formatDateTime, ReviewError, ReviewScreen } from "../review";
+import {
+  CardCases,
+  formatDateTime,
+  ReviewError,
+  ReviewScreen,
+} from "../review";
 
 /** card, offer, account 중 고른 탭의 것 하나만 있다. */
 interface Item {
@@ -51,17 +56,7 @@ function describe({ id, card, offer, account }: Item): {
     return {
       title: card.headline,
       by: card.displayName,
-      content: card.cases.map((item) => (
-        <div key={item.id} className="not-first:mt-5">
-          <p className="font-semibold">{item.title}</p>
-          <p className="mt-1 whitespace-pre-line">
-            {[item.problem, item.decision, item.result, item.myRole].join(
-              "\n\n",
-            )}
-          </p>
-          {item.evidenceUrl && <p className="mt-1">{item.evidenceUrl}</p>}
-        </div>
-      )),
+      content: <CardCases cases={card.cases} />,
       path: `/admin/cards/${id}/removal`,
       button: "다시 공개할 수 있게 하기",
       after: "카드 주인이 직접 다시 공개해야 보여요.",

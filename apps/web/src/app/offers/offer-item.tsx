@@ -11,7 +11,8 @@ import { api, ApiError } from "@/lib/client-api";
 import { type JobRole, jobLabel } from "@/lib/job-role";
 import { type OfferTerms, termList } from "@/lib/offer-terms";
 import type { CompanyInfo } from "@/lib/session";
-import { type OfferReport, ReportOffer } from "./report-offer";
+import { type MyReport, Report } from "@/components/report";
+import { OFFER_REPORT_REASONS } from "@/lib/report-reason";
 
 interface Offer extends OfferTerms {
   id: string;
@@ -32,7 +33,7 @@ export interface ReceivedOffer extends Omit<Offer, "position" | "message"> {
     isVerified: boolean;
   };
   /** 내가 신고했으면 처리 상태 */
-  report: OfferReport | null;
+  report: MyReport | null;
 }
 
 export interface SentOffer extends Offer {
@@ -365,12 +366,16 @@ export function ReceivedOfferItem({
           {error}
         </p>
       )}
-      <ReportOffer
-        offerId={offer.id}
-        companyName={offer.company.name}
-        report={offer.report}
-        onReported={(report) => onChanged({ ...offer, report })}
-      />
+      <div className="mt-5 border-t border-line pt-3">
+        <Report
+          path={`/offers/${offer.id}/report`}
+          reasons={OFFER_REPORT_REASONS}
+          label="이 오퍼 신고"
+          hint={`누가 신고했는지 ${offer.company.name}에 알리지 않아요.`}
+          report={offer.report}
+          onReported={(report) => onChanged({ ...offer, report })}
+        />
+      </div>
     </article>
   );
 }

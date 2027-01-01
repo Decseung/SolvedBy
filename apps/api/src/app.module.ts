@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { CandidatesModule } from './candidates/candidates.module.js';
+import { CardReportsModule } from './card-reports/card-reports.module.js';
 import { CompanyModule } from './company/company.module.js';
 import { CompanyVerificationModule } from './company-verification/company-verification.module.js';
 import { validateEnv } from './config/validate-env.js';
@@ -27,6 +28,7 @@ import { SavedCardsModule } from './saved-cards/saved-cards.module.js';
     CompanyVerificationModule,
     OffersModule,
     OfferReportsModule,
+    CardReportsModule,
     ModerationModule,
     SavedCardsModule,
     MailModule,

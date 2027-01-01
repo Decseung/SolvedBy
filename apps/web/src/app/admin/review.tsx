@@ -9,6 +9,7 @@ import {
   plainButton,
   secondaryButton,
 } from "@/app/me/card/form";
+import type { ProblemCase } from "@/lib/api";
 import { api } from "@/lib/client-api";
 import { RequireRole, useSession } from "@/lib/session";
 
@@ -38,8 +39,13 @@ interface ListProps<T> {
 /** 운영자가 상태별로 나눠 보고 하나씩 처리하는 목록. 첫 번째 상태부터 보여준다. */
 export function ReviewScreen<T>({
   tabs,
+  top,
   ...list
-}: ListProps<T> & { tabs: Record<string, string> }) {
+}: ListProps<T> & {
+  tabs: Record<string, string>;
+  /** 탭 위에 둘 것 */
+  top?: ReactNode;
+}) {
   const { user } = useSession();
   const [status, setStatus] = useState(Object.keys(tabs)[0]);
   return (
@@ -47,6 +53,7 @@ export function ReviewScreen<T>({
       <RequireRole>
         {user?.isAdmin ? (
           <>
+            {top}
             <div
               role="group"
               aria-label="상태"
@@ -168,6 +175,19 @@ function List<T>({
       )}
     </>
   );
+}
+
+/** 카드에 적은 경험을 모두 보여준다. */
+export function CardCases({ cases }: { cases: ProblemCase[] }) {
+  return cases.map((item) => (
+    <div key={item.id} className="not-first:mt-5">
+      <p className="font-semibold">{item.title}</p>
+      <p className="mt-1 whitespace-pre-line">
+        {[item.problem, item.decision, item.result, item.myRole].join("\n\n")}
+      </p>
+      {item.evidenceUrl && <p className="mt-1">{item.evidenceUrl}</p>}
+    </div>
+  ));
 }
 
 /** 처리하지 못했을 때의 문구. 내용이 바뀐 경우가 많아서 새로 불러오게 한다. */

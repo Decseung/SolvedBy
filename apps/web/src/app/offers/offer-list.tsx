@@ -142,7 +142,7 @@ function Offers({ received, page }: { received: boolean; page: number }) {
                           : { id: offer.id, accept },
                       )
                     }
-                    onAnswered={replace}
+                    onChanged={replace}
                     onConflict={(message) => {
                       setNotice(message);
                       setVersion((current) => current + 1);

@@ -9,7 +9,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isUniqueViolation } from '../common/is-unique-violation.js';
-import { VerificationStatus } from '../generated/prisma/enums.js';
+import { oneSnapshot } from '../common/one-snapshot.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { ReportStatus, VerificationStatus } from '../generated/prisma/enums.js';
 import { errorCode } from '../mail/error-code.js';
 import { MailSender } from '../mail/mail-sender.js';
 import { verificationMail } from '../mail/verification-mail.template.js';
@@ -23,6 +25,17 @@ import { TaxOfficeClient } from './tax-office-client.js';
 import { emailKind } from './work-email.js';
 
 const ownerFields = { status: true, rejectReason: true } as const;
+
+/** 결과 메일에 필요한 값 */
+const reviewedFields = {
+  id: true,
+  workEmail: true,
+  rejectReason: true,
+  company: { select: { name: true } },
+} satisfies Prisma.CompanyVerificationSelect;
+type Reviewed = Prisma.CompanyVerificationGetPayload<{
+  select: typeof reviewedFields;
+}>;
 
 @Injectable()
 export class CompanyVerificationService {
@@ -95,27 +108,34 @@ export class CompanyVerificationService {
 
   async findAll({ status, page, pageSize }: FindVerificationsDto) {
     const where = { status };
-    const [found, total] = await this.prisma.$transaction([
-      this.prisma.companyVerification.findMany({
-        where,
-        omit: { companyId: true },
-        include: {
-          company: {
-            select: { name: true, intro: true, location: true, website: true },
+    const [found, total] = await this.prisma.$transaction(
+      [
+        this.prisma.companyVerification.findMany({
+          where,
+          include: {
+            company: {
+              select: {
+                name: true,
+                intro: true,
+                location: true,
+                website: true,
+              },
+            },
           },
-        },
-        // 기다리는 신청은 오래된 것부터, 끝난 것은 최근 것부터 본다.
-        orderBy: [
-          status === VerificationStatus.PENDING
-            ? { submittedAt: 'asc' }
-            : { reviewedAt: 'desc' },
-          { id: 'asc' },
-        ],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.companyVerification.count({ where }),
-    ]);
+          // 기다리는 신청은 오래된 것부터, 끝난 것은 최근 것부터 본다.
+          orderBy: [
+            status === VerificationStatus.PENDING
+              ? { submittedAt: 'asc' }
+              : { reviewedAt: 'desc' },
+            { id: 'asc' },
+          ],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        this.prisma.companyVerification.count({ where }),
+      ],
+      oneSnapshot,
+    );
     // 같은 사업자등록번호로 이미 확인된 곳이 있으면 함께 보여준다.
     const approved = await this.prisma.companyVerification.findMany({
       where: {
@@ -128,8 +148,12 @@ export class CompanyVerificationService {
         company: { select: { name: true } },
       },
     });
-    const items = found.map((item) => ({
+    const counts = await this.countReports(
+      found.map(({ companyId }) => companyId),
+    );
+    const items = found.map(({ companyId, ...item }) => ({
       ...item,
+      reportCount: counts.get(companyId) ?? 0,
       emailKind: emailKind(item.workEmail, item.company.website),
       sameNumber: approved
         .filter(
@@ -166,7 +190,7 @@ export class CompanyVerificationService {
           rejectReason,
           reviewedAt: new Date(),
         },
-        select: { workEmail: true, company: { select: { name: true } } },
+        select: reviewedFields,
       });
     if (!reviewed) {
       const exists = await this.prisma.companyVerification.count({
@@ -178,12 +202,38 @@ export class CompanyVerificationService {
           )
         : new NotFoundException('신청을 찾을 수 없습니다.');
     }
-    await this.notify(
-      id,
-      reviewed.workEmail,
-      reviewed.company.name,
-      rejectReason,
-    );
+    await this.notify(reviewed);
+  }
+
+  /** 신고를 받은 기업의 확인을 취소한다. 이미 취소돼 있으면 undefined */
+  async revoke(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    reason: string,
+  ) {
+    const [revoked] = await tx.companyVerification.updateManyAndReturn({
+      where: { companyId, status: { not: VerificationStatus.REJECTED } },
+      data: {
+        status: VerificationStatus.REJECTED,
+        rejectReason: reason,
+        reviewedAt: new Date(),
+      },
+      select: reviewedFields,
+    });
+    return revoked as Reviewed | undefined;
+  }
+
+  /** 회사마다 받은 신고 수. 문제가 없다고 본 신고는 세지 않는다. */
+  async countReports(companyIds: string[]) {
+    const reported = await this.prisma.offer.groupBy({
+      by: ['companyId'],
+      where: {
+        companyId: { in: companyIds },
+        report: { status: { not: ReportStatus.DISMISSED } },
+      },
+      _count: true,
+    });
+    return new Map(reported.map((row) => [row.companyId, row._count]));
   }
 
   private async checkTaxOffice(dto: SubmitVerificationDto) {
@@ -211,12 +261,7 @@ export class CompanyVerificationService {
   }
 
   // 결과는 화면에서도 볼 수 있어서, 메일을 보내지 못해도 처리는 그대로 둔다.
-  private async notify(
-    id: string,
-    to: string,
-    companyName: string,
-    reason: string | null,
-  ) {
+  async notify({ id, workEmail, rejectReason, company }: Reviewed) {
     if (!this.sender.isEnabled) return;
     const url = new URL(
       '/me/company',
@@ -226,8 +271,8 @@ export class CompanyVerificationService {
       await this.sender.send({
         // 여러 번 처리할 수 있어서 처리할 때마다 다른 메일로 보낸다.
         id: `${id}-${Date.now()}`,
-        to,
-        ...verificationMail(companyName, reason, url),
+        to: workEmail,
+        ...verificationMail(company.name, rejectReason, url),
       });
     } catch (error) {
       this.logger.warn(`기업 확인 ${id} 메일 실패 (${errorCode(error)})`);

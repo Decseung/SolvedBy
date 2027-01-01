@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { isUniqueViolation } from '../common/is-unique-violation.js';
+import { oneSnapshot } from '../common/one-snapshot.js';
 import { PageDto } from '../common/page.dto.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
@@ -46,6 +47,13 @@ const companyInfo = {
     verification: { select: { status: true } },
   },
 } satisfies Prisma.CompanyDefaultArgs;
+
+/** 신고한 사실은 지원자에게만 보여준다. 기업이 보는 응답에는 넣지 않는다. */
+const receivedFields = {
+  ...offerFields,
+  company: companyInfo,
+  report: { select: { status: true } },
+} satisfies Prisma.OfferSelect;
 
 const isApproved = (verification: { status: VerificationStatus } | null) =>
   verification?.status === VerificationStatus.APPROVED;
@@ -143,21 +151,24 @@ export class OffersService {
   async findSent(userId: string, { page, pageSize }: PageDto) {
     const { id: companyId } = await this.companyOf(userId);
     const where = { companyId };
-    const [offers, total] = await this.prisma.$transaction([
-      this.prisma.offer.findMany({
-        where,
-        select: {
-          ...offerFields,
-          candidate: {
-            select: { id: true, displayName: true, headline: true },
+    const [offers, total] = await this.prisma.$transaction(
+      [
+        this.prisma.offer.findMany({
+          where,
+          select: {
+            ...offerFields,
+            candidate: {
+              select: { id: true, displayName: true, headline: true },
+            },
           },
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.offer.count({ where }),
-    ]);
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        this.prisma.offer.count({ where }),
+      ],
+      oneSnapshot,
+    );
 
     // 연락처는 이 기업의 오퍼를 수락한 지원자 것만 DB에서 읽는다.
     const contacts = await this.prisma.candidate.findMany({
@@ -178,16 +189,19 @@ export class OffersService {
 
   async findReceived(userId: string, { page, pageSize }: PageDto) {
     const where = { candidate: { userId } };
-    const [offers, total] = await this.prisma.$transaction([
-      this.prisma.offer.findMany({
-        where,
-        select: { ...offerFields, company: companyInfo },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.offer.count({ where }),
-    ]);
+    const [offers, total] = await this.prisma.$transaction(
+      [
+        this.prisma.offer.findMany({
+          where,
+          select: receivedFields,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        this.prisma.offer.count({ where }),
+      ],
+      oneSnapshot,
+    );
     return {
       items: offers.map((offer) => withCompany(withExpiry(offer))),
       total,
@@ -202,7 +216,15 @@ export class OffersService {
     // 확인과 변경을 한 번에 해서, 수락과 거절이 동시에 와도 하나만 반영된다.
     const count = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.offer.updateMany({
-        where: { ...mine, status: OfferStatus.PENDING, expiresAt: { gt: now } },
+        where: {
+          ...mine,
+          status: OfferStatus.PENDING,
+          expiresAt: { gt: now },
+          // 확인이 취소된 기업에는 연락처를 넘기지 않는다. 거절은 언제나 할 수 있다.
+          ...(accept && {
+            company: { verification: { status: VerificationStatus.APPROVED } },
+          }),
+        },
         data: {
           status: accept ? OfferStatus.ACCEPTED : OfferStatus.DECLINED,
           respondedAt: now,
@@ -218,10 +240,15 @@ export class OffersService {
 
     const offer = await this.prisma.offer.findFirst({
       where: mine,
-      select: { ...offerFields, company: companyInfo },
+      select: receivedFields,
     });
     if (!offer) throw new NotFoundException('오퍼를 찾을 수 없습니다.');
     if (count === 0) {
+      if (offer.status === OfferStatus.PENDING && offer.expiresAt > now) {
+        throw new ConflictException(
+          '확인된 기업이 아니라서 지금은 수락할 수 없습니다.',
+        );
+      }
       throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
     }
     return withCompany(offer);

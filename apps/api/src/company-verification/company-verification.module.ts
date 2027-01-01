@@ -11,5 +11,6 @@ import { TaxOfficeClient } from './tax-office-client.js';
   imports: [MailModule],
   controllers: [CompanyVerificationController, AdminVerificationsController],
   providers: [CompanyVerificationService, TaxOfficeClient],
+  exports: [CompanyVerificationService],
 })
 export class CompanyVerificationModule {}

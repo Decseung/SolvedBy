@@ -9,6 +9,7 @@ import { CompanyVerificationModule } from './company-verification/company-verifi
 import { validateEnv } from './config/validate-env.js';
 import { MailModule } from './mail/mail.module.js';
 import { MyCardModule } from './my-card/my-card.module.js';
+import { OfferReportsModule } from './offer-reports/offer-reports.module.js';
 import { OffersModule } from './offers/offers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -23,6 +24,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CompanyModule,
     CompanyVerificationModule,
     OffersModule,
+    OfferReportsModule,
     MailModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -9,6 +9,7 @@ import { Tick } from "@/components/logo";
 import { api, ApiError } from "@/lib/client-api";
 import { type OfferTerms, termList } from "@/lib/offer-terms";
 import type { CompanyInfo } from "@/lib/session";
+import { type OfferReport, ReportOffer } from "./report-offer";
 
 interface Offer extends OfferTerms {
   id: string;
@@ -24,6 +25,8 @@ export interface ReceivedOffer extends Offer {
     /** 국세청과 운영자가 확인한 기업인지 */
     isVerified: boolean;
   };
+  /** 내가 신고했으면 처리 상태 */
+  report: OfferReport | null;
 }
 
 export interface SentOffer extends Offer {
@@ -131,7 +134,7 @@ export function ReceivedOfferItem({
   now,
   confirming,
   onConfirm,
-  onAnswered,
+  onChanged,
   onConflict,
 }: {
   offer: ReceivedOffer;
@@ -139,7 +142,7 @@ export function ReceivedOfferItem({
   /** 확인 중인 답(true는 수락). 이 오퍼를 확인 중이 아니면 undefined */
   confirming: boolean | undefined;
   onConfirm: (accept: boolean | undefined) => void;
-  onAnswered: (offer: ReceivedOffer) => void;
+  onChanged: (offer: ReceivedOffer) => void;
   onConflict: (message: string) => void;
 }) {
   const [sending, setSending] = useState(false);
@@ -157,7 +160,7 @@ export function ReceivedOfferItem({
         body: { accept },
       });
       // 누른 버튼이 사라지므로 결과 문장으로 초점을 옮긴다.
-      flushSync(() => onAnswered(next));
+      flushSync(() => onChanged(next));
       statusRef.current?.focus();
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -210,7 +213,9 @@ export function ReceivedOfferItem({
         }
       >
         {offer.status === "PENDING" &&
-          `${formatDay(offer.expiresAt)}까지 답할 수 있어요.`}
+          (offer.company.isVerified
+            ? `${formatDay(offer.expiresAt)}까지 답할 수 있어요.`
+            : "확인된 기업이 아니라서 지금은 수락할 수 없어요.")}
         {offer.status === "ACCEPTED" && (
           <>
             <Tick />
@@ -258,15 +263,17 @@ export function ReceivedOfferItem({
           </div>
         ) : (
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex">
-            <button
-              ref={acceptRef}
-              type="button"
-              disabled={sending}
-              onClick={() => onConfirm(true)}
-              className={primary}
-            >
-              수락
-            </button>
+            {offer.company.isVerified && (
+              <button
+                ref={acceptRef}
+                type="button"
+                disabled={sending}
+                onClick={() => onConfirm(true)}
+                className={primary}
+              >
+                수락
+              </button>
+            )}
             <button
               ref={declineRef}
               type="button"
@@ -283,6 +290,12 @@ export function ReceivedOfferItem({
           {error}
         </p>
       )}
+      <ReportOffer
+        offerId={offer.id}
+        companyName={offer.company.name}
+        report={offer.report}
+        onReported={(report) => onChanged({ ...offer, report })}
+      />
     </article>
   );
 }

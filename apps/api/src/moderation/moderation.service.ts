@@ -14,6 +14,7 @@ import {
   type ModerationNotice,
   moderationMail,
 } from '../mail/moderation-mail.template.js';
+import { verifiedAddress } from '../mail/verified-address.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FindModeratedDto, type ModerationKind } from './dto/moderation.dto.js';
 
@@ -250,9 +251,7 @@ export class ModerationService {
         where: { id: userId },
         select: { email: true, verifiedEmails: { select: { email: true } } },
       });
-      // 주인인지 확인하지 않은 주소로는 보내지 않는다.
-      const verified = user?.verifiedEmails.map(({ email }) => email) ?? [];
-      const to = verified.find((email) => email === user?.email) ?? verified[0];
+      const to = verifiedAddress(user);
       if (!to) return;
       await this.sender.send({
         id: `moderation-${userId}-${Date.now()}`,

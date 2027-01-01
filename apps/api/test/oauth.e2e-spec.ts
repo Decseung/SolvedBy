@@ -209,6 +209,17 @@ describe('소셜 로그인', () => {
     },
   );
 
+  it('정지된 계정은 소셜로도 로그인할 수 없다', async () => {
+    const { body } = await signup(kept(await comeBack())).expect(201);
+    await prisma.user.update({
+      where: { id: body.id },
+      data: { suspendedAt: new Date(), suspendReason: '이유' },
+    });
+    const res = await comeBack();
+    expect(pathOf(res)).toBe('/login?error=suspended');
+    expect(kept(res)).toEqual([]);
+  });
+
   it('지원자로 처음 가입하고, 다음에는 바로 로그인된다', async () => {
     const first = await comeBack('google', '/offers?page=2');
     expect(pathOf(first)).toBe('/signup/social?next=%2Foffers%3Fpage%3D2');

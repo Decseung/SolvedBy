@@ -213,11 +213,13 @@ function Publication({
   const shown = (!published && draft) || basicValues(card);
   const reason = !card
     ? "기본 정보와 경험을 저장하면 공개할 수 있어요."
-    : !published && card.cases.length === 0
-      ? "경험을 하나 이상 저장해야 공개할 수 있어요."
-      : !published && !isVerifiedEmail(user, card.contactEmail)
-        ? "기본 정보에서 이메일을 인증하면 공개할 수 있어요."
-        : "";
+    : card.removedReason
+      ? `이유: ${card.removedReason}`
+      : !published && card.cases.length === 0
+        ? "경험을 하나 이상 저장해야 공개할 수 있어요."
+        : !published && !isVerifiedEmail(user, card.contactEmail)
+          ? "기본 정보에서 이메일을 인증하면 공개할 수 있어요."
+          : "";
 
   const toggle = () =>
     run(async () => {
@@ -253,11 +255,27 @@ function Publication({
         />
       </div>
       <p role="status" className="mt-5 px-1 text-lg font-bold">
-        {published ? "카드를 공개하고 있어요." : "카드가 비공개예요."}
+        {card?.removedReason
+          ? "운영자가 내린 카드예요."
+          : published
+            ? "카드를 공개하고 있어요."
+            : "카드가 비공개예요."}
       </p>
       {reason && (
-        <p id={`${id}-reason`} className="mt-0.5 px-1 text-base text-ink/80">
+        <p
+          id={`${id}-reason`}
+          className="mt-0.5 px-1 text-base break-words whitespace-pre-line text-ink/80"
+        >
           {reason}
+        </p>
+      )}
+      {card?.removedReason && (
+        <p className="mt-2 px-1 text-base text-ink/80">
+          고친 뒤{" "}
+          <Link href="/terms" className="underline underline-offset-4">
+            이용약관
+          </Link>
+          의 문의 이메일로 알려 주시면 다시 살펴볼게요.
         </p>
       )}
       {published && draft && (

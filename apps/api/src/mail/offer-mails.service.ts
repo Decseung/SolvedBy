@@ -27,6 +27,7 @@ const RETRY_MS = [1, 5, 30, 120].map((minutes) => minutes * MINUTE_MS);
 
 const owner = {
   email: true,
+  suspendedAt: true,
   verifiedEmails: { select: { email: true } },
 } satisfies Prisma.UserSelect;
 
@@ -107,6 +108,7 @@ export class OfferMailsService
             position: true,
             status: true,
             expiresAt: true,
+            removedAt: true,
             company: {
               select: {
                 name: true,
@@ -133,15 +135,19 @@ export class OfferMailsService
       ? offer.company.user.email
       : offer.candidate.contactEmail;
     // 주인인지 확인하지 않은 주소로는 보내지 않는다. 남의 이메일을 적었을 수 있다.
-    const { verifiedEmails } = (forCompany ? offer.company : offer.candidate)
-      .user;
+    const { verifiedEmails, suspendedAt } = (
+      forCompany ? offer.company : offer.candidate
+    ).user;
     const isVerified = verifiedEmails.some(({ email }) => email === to);
     // 이미 답했거나 기한이 지났거나, 확인이 취소돼 수락할 수 없는 오퍼는 지원자에게 알리지 않는다.
+    // 운영자가 내린 오퍼와 정지된 계정에는 아무것도 보내지 않는다.
     const isNeeded =
-      forCompany ||
-      (offer.status === OfferStatus.PENDING &&
-        offer.expiresAt > now &&
-        offer.company.verification?.status === VerificationStatus.APPROVED);
+      !offer.removedAt &&
+      !suspendedAt &&
+      (forCompany ||
+        (offer.status === OfferStatus.PENDING &&
+          offer.expiresAt > now &&
+          offer.company.verification?.status === VerificationStatus.APPROVED));
     if (!to || !isVerified || !isNeeded) {
       return this.save(id, { status: MailStatus.SKIPPED });
     }

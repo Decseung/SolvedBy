@@ -15,6 +15,7 @@ interface LockedCard {
   id: string;
   isPublished: boolean;
   contactEmail: string;
+  removedAt: Date | null;
 }
 
 @Injectable()
@@ -67,6 +68,18 @@ export class MyCardService {
 
   async setPublication(userId: string, isPublished: boolean) {
     await this.withLockedCard(userId, async (tx, card) => {
+      if (isPublished && card.removedAt) {
+        throw new ConflictException('운영자가 내린 카드라 공개할 수 없습니다.');
+      }
+      // 요청이 들어온 뒤에 정지됐을 수 있다. 카드를 잠근 다음에 봐야 정지한 계정의 카드가 공개되지 않는다.
+      if (
+        isPublished &&
+        (await tx.user.count({
+          where: { id: userId, suspendedAt: { not: null } },
+        })) > 0
+      ) {
+        throw new ConflictException('이용이 정지된 계정입니다.');
+      }
       if (isPublished && (await this.countCases(tx, card.id)) === 0) {
         throw new ConflictException('경험을 하나 이상 작성해 주세요.');
       }
@@ -149,7 +162,7 @@ export class MyCardService {
 
   private async lockCard(tx: Prisma.TransactionClient, userId: string) {
     const [card] = await tx.$queryRaw<(LockedCard | undefined)[]>`
-      SELECT "id", "isPublished", "contactEmail" FROM "Candidate"
+      SELECT "id", "isPublished", "contactEmail", "removedAt" FROM "Candidate"
       WHERE "userId" = ${userId}::uuid FOR UPDATE`;
     return card;
   }

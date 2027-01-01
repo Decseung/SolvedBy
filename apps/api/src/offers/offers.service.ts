@@ -55,6 +55,7 @@ const companyInfo = {
 /** 신고한 사실은 지원자에게만 보여준다. 기업이 보는 응답에는 넣지 않는다. */
 const receivedFields = {
   ...offerFields,
+  removedAt: true,
   company: companyInfo,
   report: { select: { status: true } },
 } satisfies Prisma.OfferSelect;
@@ -72,22 +73,41 @@ const withCompany = <
   company: { ...company, isVerified: isApproved(verification) },
 });
 
-// 답하지 않은 채 기한이 지났으면 EXPIRED로 보여준다.
-const withExpiry = <T extends { status: OfferStatus; expiresAt: Date }>(
-  offer: T,
-) => ({
+/** 운영자가 내렸으면 REMOVED, 답하지 않은 채 기한이 지났으면 EXPIRED로 보여준다. */
+const withStatus = <
+  T extends { status: OfferStatus; expiresAt: Date; removedAt: Date | null },
+>({
+  removedAt,
+  ...offer
+}: T) => ({
   ...offer,
-  status:
-    offer.status === OfferStatus.PENDING && offer.expiresAt <= new Date()
+  status: removedAt
+    ? ('REMOVED' as const)
+    : offer.status === OfferStatus.PENDING && offer.expiresAt <= new Date()
       ? ('EXPIRED' as const)
       : offer.status,
 });
 
+/** 지원자가 보는 오퍼. 내린 오퍼는 기업이 쓴 내용을 보내지 않는다. */
+const toReceived = (
+  offer: Prisma.OfferGetPayload<{ select: typeof receivedFields }>,
+) => {
+  const received = withCompany(withStatus(offer));
+  return offer.removedAt
+    ? { ...received, position: null, message: null, workplace: null }
+    : received;
+};
+
 const sentGroups = (now: Date): Record<SentGroup, Prisma.OfferWhereInput> => ({
-  ACCEPTED: { status: OfferStatus.ACCEPTED },
-  WAITING: { status: OfferStatus.PENDING, expiresAt: { gt: now } },
+  ACCEPTED: { status: OfferStatus.ACCEPTED, removedAt: null },
+  WAITING: {
+    status: OfferStatus.PENDING,
+    expiresAt: { gt: now },
+    removedAt: null,
+  },
   CLOSED: {
     OR: [
+      { removedAt: { not: null } },
       { status: OfferStatus.DECLINED },
       { status: OfferStatus.PENDING, expiresAt: { lte: now } },
     ],
@@ -174,6 +194,8 @@ export class OffersService {
           where: { companyId, ...(group && groups[group]) },
           select: {
             ...offerFields,
+            removedAt: true,
+            removedReason: true,
             candidate: {
               select: {
                 id: true,
@@ -209,7 +231,7 @@ export class OffersService {
     );
 
     const items = offers.map((offer) => ({
-      ...withExpiry(offer),
+      ...withStatus(offer),
       contactEmail: emailOf.get(offer.candidate.id) ?? null,
     }));
     return { items, total, counts, page, pageSize };
@@ -220,7 +242,12 @@ export class OffersService {
     const [offers, emailOf] = await Promise.all([
       this.prisma.offer.findMany({
         where: { companyId, candidateId: { in: candidateIds } },
-        select: { candidateId: true, status: true, expiresAt: true },
+        select: {
+          candidateId: true,
+          status: true,
+          expiresAt: true,
+          removedAt: true,
+        },
       }),
       this.contactsOf(companyId, candidateIds),
     ]);
@@ -228,7 +255,7 @@ export class OffersService {
       offers.map(({ candidateId, ...offer }) => [
         candidateId,
         {
-          ...withExpiry(offer),
+          ...withStatus(offer),
           contactEmail: emailOf.get(candidateId) ?? null,
         },
       ]),
@@ -240,7 +267,9 @@ export class OffersService {
     const contacts = await this.prisma.candidate.findMany({
       where: {
         id: { in: candidateIds },
-        offers: { some: { companyId, status: OfferStatus.ACCEPTED } },
+        offers: {
+          some: { companyId, status: OfferStatus.ACCEPTED, removedAt: null },
+        },
       },
       select: { id: true, contactEmail: true },
     });
@@ -263,7 +292,7 @@ export class OffersService {
       oneSnapshot,
     );
     return {
-      items: offers.map((offer) => withCompany(withExpiry(offer))),
+      items: offers.map(toReceived),
       total,
       page,
       pageSize,
@@ -280,6 +309,7 @@ export class OffersService {
           ...mine,
           status: OfferStatus.PENDING,
           expiresAt: { gt: now },
+          removedAt: null,
           // 확인이 취소된 기업에는 연락처를 넘기지 않는다. 거절은 언제나 할 수 있다.
           ...(accept && {
             company: { verification: { status: VerificationStatus.APPROVED } },
@@ -304,6 +334,9 @@ export class OffersService {
     });
     if (!offer) throw new NotFoundException('오퍼를 찾을 수 없습니다.');
     if (count === 0) {
+      if (offer.removedAt) {
+        throw new ConflictException('운영자가 내린 오퍼입니다.');
+      }
       if (offer.status === OfferStatus.PENDING && offer.expiresAt > now) {
         throw new ConflictException(
           '확인된 기업이 아니라서 지금은 수락할 수 없습니다.',
@@ -311,7 +344,7 @@ export class OffersService {
       }
       throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
     }
-    return withCompany(offer);
+    return toReceived(offer);
   }
 
   private async companyOf(userId: string) {

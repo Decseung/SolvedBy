@@ -44,6 +44,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   oauth_unavailable: "아직 준비 중인 방법이에요. 다른 방법을 골라 주세요.",
   oauth_cancelled: "로그인을 취소했어요. 다시 골라 주세요.",
   oauth_failed: "로그인하지 못했어요. 다시 시도해 주세요.",
+  suspended: "이용이 정지된 계정이에요. 이용약관의 문의 이메일로 알려 주세요.",
   email_exists:
     "이미 가입한 이메일이에요. 처음 가입했던 방법으로 로그인하면 내 계정에서 연결할 수 있어요.",
 };

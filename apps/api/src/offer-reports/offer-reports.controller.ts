@@ -36,7 +36,7 @@ export class OfferReportsController {
   }
 }
 
-/** 운영자가 신고를 보고 기업 확인을 취소하거나 넘어간다. */
+/** 운영자가 신고를 보고 조치하거나 넘어간다. */
 @AdminOnly()
 @Controller('admin/offer-reports')
 export class AdminReportsController {

@@ -145,6 +145,9 @@ function LoginInfo({ user }: { user: SessionUser }) {
           <Link href="/admin/reports" className={secondaryButton}>
             신고 처리하기
           </Link>
+          <Link href="/admin/moderation" className={secondaryButton}>
+            조치한 것 보기
+          </Link>
         </div>
       )}
       {error && (

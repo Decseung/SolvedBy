@@ -14,7 +14,11 @@ import { OAuthTokens } from './oauth-tokens.js';
 import type { OAuthFlow, SocialAccount } from './oauth.types.js';
 
 export type OAuthFailure =
-  'oauth_unavailable' | 'oauth_cancelled' | 'oauth_failed' | 'email_exists';
+  | 'oauth_unavailable'
+  | 'oauth_cancelled'
+  | 'oauth_failed'
+  | 'email_exists'
+  | 'suspended';
 
 /** 로그인된 회원에게 소셜 계정을 연결하지 못한 이유 */
 export type LinkFailure =
@@ -83,6 +87,7 @@ export class OAuthService {
       const account = await this.identify(provider, flow, query);
       if (typeof account === 'string') return failed(account);
       const tokens = await this.auth.loginWithSocial(account);
+      if (tokens === 'suspended') return failed('suspended');
       if (tokens) return { type: 'login', tokens };
       // 이메일 가입은 주소 주인인지 확인하지 않는다. 자동으로 합치면 남의 계정에 들어갈 수 있다.
       if (account.email && (await this.auth.isEmailTaken(account.email)))

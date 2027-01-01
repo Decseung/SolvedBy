@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -80,7 +81,12 @@ export class AuthService {
   async login({ email, password }: LoginDto) {
     const found = await this.prisma.user.findUnique({
       where: { email },
-      select: { ...publicUser, passwordHash: true },
+      select: {
+        ...publicUser,
+        passwordHash: true,
+        suspendedAt: true,
+        suspendReason: true,
+      },
     });
     const matches = await argon2.verify(
       found?.passwordHash ?? (await this.dummyHash),
@@ -91,24 +97,33 @@ export class AuthService {
         '이메일 또는 비밀번호가 올바르지 않습니다.',
       );
     }
-    const { passwordHash: _, ...user } = found;
+    const { passwordHash: _, suspendedAt, suspendReason, ...user } = found;
+    // 비밀번호가 맞은 본인에게만 이유를 알려준다.
+    if (suspendedAt) {
+      throw new ForbiddenException(
+        `이용이 정지된 계정이에요. 이유: ${suspendReason}`,
+      );
+    }
     return {
       user: toPublicUser(user),
       tokens: await this.startSession(user),
     };
   }
 
-  /** 이미 연결된 소셜 계정이면 로그인시키고, 처음 온 계정이면 null */
+  /** 이미 연결된 소셜 계정이면 로그인시키고, 처음 온 계정이면 null. 정지된 계정은 로그인시키지 않는다. */
   async loginWithSocial({
     provider,
     providerAccountId,
-  }: SocialAccount): Promise<SessionTokens | null> {
+  }: SocialAccount): Promise<SessionTokens | 'suspended' | null> {
     const linked = await this.prisma.oAuthAccount.findUnique({
       where: {
         provider_providerAccountId: { provider, providerAccountId },
       },
-      select: { user: { select: { id: true, role: true } } },
+      select: {
+        user: { select: { id: true, role: true, suspendedAt: true } },
+      },
     });
+    if (linked?.user.suspendedAt) return 'suspended';
     return linked && this.startSession(linked.user);
   }
 
@@ -150,10 +165,12 @@ export class AuthService {
     const saved = token
       ? await this.prisma.refreshToken.findUnique({
           where: { tokenHash: hashToken(token) },
-          include: { user: { select: { id: true, role: true } } },
+          include: {
+            user: { select: { id: true, role: true, suspendedAt: true } },
+          },
         })
       : null;
-    if (!saved || saved.expiresAt <= new Date()) {
+    if (!saved || saved.expiresAt <= new Date() || saved.user.suspendedAt) {
       throw new UnauthorizedException('다시 로그인해 주세요.');
     }
 

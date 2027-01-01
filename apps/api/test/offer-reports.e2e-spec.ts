@@ -175,7 +175,8 @@ describe('오퍼 신고', () => {
     });
     await review(admin, item, {
       status: 'RESOLVED',
-      revokeReason: '돈을 요구하는 오퍼는 보낼 수 없어요.',
+      action: 'REVOKE',
+      reason: '돈을 요구하는 오퍼는 보낼 수 없어요.',
     }).expect(204);
 
     const offer = await received(candidate.call);
@@ -230,7 +231,8 @@ describe('오퍼 신고', () => {
     const first = await find(admin, offerId);
     await review(admin, first, {
       status: 'DISMISSED',
-      revokeReason: '이유',
+      action: 'REVOKE',
+      reason: '이유',
     }).expect(400);
     await review(admin, first, { status: 'DISMISSED' }).expect(204);
     await review(admin, first, { status: 'RESOLVED' }).expect(409);
@@ -267,13 +269,13 @@ describe('오퍼 신고', () => {
     await report(other.call, otherOffer, { reason: 'OFFENSIVE' }).expect(200);
     const first = await find(admin, offerId);
     expect(first.company.reportCount).toBe(2);
-    const body = { status: 'RESOLVED', revokeReason: '첫 이유' };
+    const body = { status: 'RESOLVED', action: 'REVOKE', reason: '첫 이유' };
     await review(admin, first, body).expect(204);
     const second = await find(admin, otherOffer);
     expect(second.company.verificationStatus).toBe('REJECTED');
     await review(admin, second, {
       ...body,
-      revokeReason: '다른 이유',
+      reason: '다른 이유',
     }).expect(204);
     expect(sent).toHaveLength(1);
     const { rejectReason } = await prisma.companyVerification.findUniqueOrThrow(
@@ -308,7 +310,8 @@ describe('오퍼 신고', () => {
     await review(admin, item, { status: 'OPEN' }).expect(400);
     await review(admin, item, {
       status: 'RESOLVED',
-      revokeReason: ' ',
+      action: 'REVOKE',
+      reason: ' ',
     }).expect(400);
   });
 

@@ -30,16 +30,27 @@ export class FindReportsDto extends PageDto {
   status: ReportStatus = ReportStatus.OPEN;
 }
 
+/** REVOKE는 기업 확인 취소, SUSPEND는 오퍼를 내리고 계정까지 정지 */
+export const REPORT_ACTIONS = ['REMOVE_OFFER', 'REVOKE', 'SUSPEND'] as const;
+
 export class ReviewReportDto {
   @IsIn([ReportStatus.RESOLVED, ReportStatus.DISMISSED])
   status: 'RESOLVED' | 'DISMISSED';
 
-  /** 적으면 기업 확인을 취소한다. 기업에 그대로 보여준다. */
-  @ValidateIf((dto: ReviewReportDto) => dto.revokeReason !== undefined)
+  /** 없으면 아무 조치 없이 신고만 닫는다. */
+  @ValidateIf((dto: ReviewReportDto) => dto.action !== undefined)
+  @IsIn(REPORT_ACTIONS)
+  action?: (typeof REPORT_ACTIONS)[number];
+
+  /** 조치하는 이유. 기업에 그대로 보여준다. */
+  @ValidateIf(
+    (dto: ReviewReportDto) =>
+      dto.action !== undefined || dto.reason !== undefined,
+  )
   @Trim()
   @IsString()
   @Length(1, 200)
-  revokeReason?: string;
+  reason?: string;
 
   /** 운영자가 보고 있던 신고의 시각. 그사이 다시 신고했으면 처리하지 않는다. */
   @IsDateString({ strict: true })

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import {
+  ErrorText,
   plainButton,
   primaryButton,
   secondaryButton,
@@ -19,6 +20,7 @@ import {
   OFFER_REPORT_REASONS,
   type ReportStatus,
 } from "@/lib/report-reason";
+import type { ChatMessage } from "@/lib/realtime";
 import type { CompanyInfo, Verification } from "@/lib/session";
 import {
   CardCases,
@@ -54,6 +56,7 @@ interface OfferItem extends Item {
   reason: keyof typeof OFFER_REPORT_REASONS;
   offer: OfferTerms &
     OfferDetails & {
+      messageCount: number;
       position: string;
       message: string;
       createdAt: string;
@@ -254,8 +257,54 @@ function OfferReport({
         </p>
         <p className="mt-2 break-words whitespace-pre-line">{offer.message}</p>
         <OfferDetailList offer={offer} />
+        {offer.messageCount > 0 && <ReportedChat reportId={item.id} />}
       </div>
     </ReportItem>
+  );
+}
+
+/** 신고한 오퍼의 대화. 꼭 필요할 때만 보도록 눌러야 불러온다. */
+function ReportedChat({ reportId }: { reportId: string }) {
+  const { busy, error, run } = useAction();
+  const [messages, setMessages] =
+    useState<Pick<ChatMessage, "number" | "sender" | "text" | "createdAt">[]>();
+  if (!messages) {
+    return (
+      <div className="mt-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const { items } = await api<{ items: ChatMessage[] }>(
+                `/admin/offer-reports/${reportId}/messages`,
+              );
+              setMessages(items);
+            })
+          }
+          className={secondaryButton}
+        >
+          {busy ? "불러오는 중…" : "주고받은 대화 보기"}
+        </button>
+        <ErrorText>{error}</ErrorText>
+      </div>
+    );
+  }
+  return (
+    <section className="mt-4 border-t border-line pt-4">
+      <h4 className="font-semibold">주고받은 대화</h4>
+      <ol className="mt-2 grid max-h-96 gap-3 overflow-y-auto">
+        {messages.map(({ number, sender, text, createdAt }) => (
+          <li key={number}>
+            <p className="text-base text-muted">
+              {sender === "COMPANY" ? "기업" : "지원자"} ·{" "}
+              {formatDateTime(createdAt)}
+            </p>
+            <p className="break-words whitespace-pre-line">{text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

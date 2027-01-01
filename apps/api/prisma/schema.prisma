@@ -387,21 +387,26 @@ enum CoffeeChatStatus {
 
 /// 대화하다가 잡는 가벼운 만남. 한 대화에서 진행 중인 것은 하나뿐이다
 model CoffeeChat {
-  id        String           @id @default(uuid()) @db.Uuid
-  offerId   String           @db.Uuid
-  requester UserRole
-  mode      CoffeeChatMode
+  id                String           @id @default(uuid()) @db.Uuid
+  offerId           String           @db.Uuid
+  requester         UserRole
+  mode              CoffeeChatMode
   /// 만나서 할 때의 장소
-  place     String?
+  place             String?
   /// 요청한 사람이 가능한 시간들
-  slots     DateTime[]
-  status    CoffeeChatStatus @default(PENDING)
+  slots             DateTime[]
+  status            CoffeeChatStatus @default(PENDING)
   /// 상대가 고른 시간
-  pickedAt  DateTime?
-  createdAt DateTime         @default(now())
-  offer     Offer            @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  pickedAt          DateTime?
+  /// 약속을 메일로 알릴 시각. 알렸거나 알리지 않을 약속이면 비어 있다
+  candidateRemindAt DateTime?
+  companyRemindAt   DateTime?
+  createdAt         DateTime         @default(now())
+  offer             Offer            @relation(fields: [offerId], references: [id], onDelete: Cascade)
 
   @@index([offerId, createdAt])
+  @@index([candidateRemindAt])
+  @@index([companyRemindAt])
 }
 
 enum ReportReason {

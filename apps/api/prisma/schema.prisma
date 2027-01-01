@@ -155,9 +155,48 @@ model Offer {
   respondedAt DateTime?
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  mails       OfferMail[]
 
   /// 한 기업은 같은 지원자에게 한 번만 제안할 수 있다
   @@unique([companyId, candidateId])
   @@index([candidateId, createdAt])
   @@index([companyId, createdAt])
+}
+
+enum OfferMailType {
+  /// 지원자에게: 오퍼가 왔다
+  RECEIVED
+  /// 지원자에게: 답할 기한이 얼마 남지 않았다
+  REMINDER
+  /// 기업에게: 지원자가 수락하거나 거절했다
+  ANSWERED
+}
+
+enum MailStatus {
+  PENDING
+  SENT
+  /// 보낼 때가 됐지만 보낼 필요가 없어졌거나 받을 이메일이 없다
+  SKIPPED
+  /// 여러 번 다시 보내도 실패했다
+  FAILED
+}
+
+/// 보낼 메일. 오퍼와 함께 저장해서 메일 서버가 멈춰도 알림이 사라지지 않는다.
+/// 받는 주소와 내용은 저장하지 않고 보낼 때 오퍼에서 읽는다
+model OfferMail {
+  id        String        @id @default(uuid()) @db.Uuid
+  offerId   String        @db.Uuid
+  type      OfferMailType
+  status    MailStatus    @default(PENDING)
+  /// 이 시각이 지나면 보낸다. 보내는 동안과 실패했을 때는 다음에 시도할 시각이 된다
+  sendAt    DateTime
+  attempts  Int           @default(0)
+  sentAt    DateTime?
+  /// 마지막 실패의 오류 코드. 주소나 내용은 남기지 않는다
+  lastError String?
+  offer     Offer         @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  /// 같은 알림은 한 번만 만든다
+  @@unique([offerId, type])
+  @@index([status, sendAt])
 }

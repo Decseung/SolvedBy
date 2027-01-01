@@ -7,11 +7,14 @@ import {
 import { isUniqueViolation } from '../common/is-unique-violation.js';
 import { PageDto } from '../common/page.dto.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { OfferStatus } from '../generated/prisma/enums.js';
+import { OfferMailType, OfferStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SendOfferDto } from './dto/send-offer.dto.js';
 
-const OFFER_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const OFFER_TTL_MS = 14 * DAY_MS;
+// 기한이 이만큼 남을 때까지 답이 없으면 한 번 더 알린다.
+const REMIND_BEFORE_MS = 3 * DAY_MS;
 
 const offerFields = {
   id: true,
@@ -46,14 +49,26 @@ export class OffersService {
     });
     if (!candidate) throw new NotFoundException('지원자를 찾을 수 없습니다.');
 
+    const now = Date.now();
+    const expiresAt = now + OFFER_TTL_MS;
     try {
+      // 오퍼와 보낼 메일을 한 번에 저장한다. 실제로 보내는 일은 OfferMailsService가 한다.
       return await this.prisma.offer.create({
         data: {
           companyId,
           candidateId,
           position,
           message,
-          expiresAt: new Date(Date.now() + OFFER_TTL_MS),
+          expiresAt: new Date(expiresAt),
+          mails: {
+            create: [
+              { type: OfferMailType.RECEIVED, sendAt: new Date(now) },
+              {
+                type: OfferMailType.REMINDER,
+                sendAt: new Date(expiresAt - REMIND_BEFORE_MS),
+              },
+            ],
+          },
         },
         select: offerFields,
       });
@@ -120,12 +135,20 @@ export class OffersService {
     const mine = { id, candidate: { userId } };
     const now = new Date();
     // 확인과 변경을 한 번에 해서, 수락과 거절이 동시에 와도 하나만 반영된다.
-    const { count } = await this.prisma.offer.updateMany({
-      where: { ...mine, status: OfferStatus.PENDING, expiresAt: { gt: now } },
-      data: {
-        status: accept ? OfferStatus.ACCEPTED : OfferStatus.DECLINED,
-        respondedAt: now,
-      },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.offer.updateMany({
+        where: { ...mine, status: OfferStatus.PENDING, expiresAt: { gt: now } },
+        data: {
+          status: accept ? OfferStatus.ACCEPTED : OfferStatus.DECLINED,
+          respondedAt: now,
+        },
+      });
+      if (count > 0) {
+        await tx.offerMail.create({
+          data: { offerId: id, type: OfferMailType.ANSWERED, sendAt: now },
+        });
+      }
+      return count;
     });
 
     const offer = await this.prisma.offer.findFirst({

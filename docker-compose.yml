@@ -13,5 +13,9 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U solvedby']
       interval: 2s
       retries: 30
+  # 개발용 가짜 우체통. 받은 메일을 밖으로 보내지 않고 http://localhost:8025 에서 보여준다.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
 volumes:
   db-data:

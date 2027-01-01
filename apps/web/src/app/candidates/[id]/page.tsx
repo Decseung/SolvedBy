@@ -10,6 +10,7 @@ import { CardStatesProvider } from "../card-states";
 import { SaveButton } from "../save-button";
 import { ModerateCard } from "./moderate-card";
 import { OfferBox } from "./offer-box";
+import { ReportCard } from "./report-card";
 
 // 제목과 본문이 같은 카드를 쓰므로 한 요청 안에서는 한 번만 부른다.
 const loadCandidate = cache(getCandidate);
@@ -50,7 +51,7 @@ async function Candidate({
   if (!candidate) notFound();
 
   return (
-    <>
+    <CardStatesProvider ids={[candidate.id]}>
       <div className={columns}>
         <article className="min-w-0">
           <header>
@@ -139,25 +140,24 @@ async function Candidate({
           aria-label="오퍼"
           className="self-start [@media(min-width:64rem)_and_(min-height:1080px)]:sticky [@media(min-width:64rem)_and_(min-height:1080px)]:top-[92px]"
         >
-          <CardStatesProvider ids={[candidate.id]}>
-            <OfferBox candidateId={candidate.id} />
-            <SaveButton
-              id={candidate.id}
-              name={candidate.displayName}
-              withText
-              className="mt-3 w-full bg-face text-base font-[650]"
-            />
-          </CardStatesProvider>
+          <OfferBox candidateId={candidate.id} />
+          <SaveButton
+            id={candidate.id}
+            name={candidate.displayName}
+            withText
+            className="mt-3 w-full bg-face text-base font-[650]"
+          />
           <p className="mt-5 px-1 text-base text-muted first:mt-0">
             연락처는 오퍼를 수락한 기업에만 공개돼요.
           </p>
           <ModerateCard key={candidate.id} id={candidate.id} />
         </aside>
+        <ReportCard id={candidate.id} name={candidate.displayName} />
       </div>
       <Suspense>
         <SameRole jobRole={candidate.jobRole} exceptId={candidate.id} />
       </Suspense>
-    </>
+    </CardStatesProvider>
   );
 }
 

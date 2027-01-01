@@ -55,6 +55,7 @@ model Candidate {
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers        Offer[]
   savedBy       SavedCard[]
+  reports       CardReport[]
 
   @@index([isPublished, createdAt])
 }
@@ -166,6 +167,7 @@ model Company {
   user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   offers       Offer[]
   savedCards   SavedCard[]
+  cardReports  CardReport[]
   verification CompanyVerification?
 }
 
@@ -326,6 +328,38 @@ model OfferReport {
   reviewedAt DateTime?
   offer      Offer        @relation(fields: [offerId], references: [id], onDelete: Cascade)
 
+  @@index([status, reportedAt])
+}
+
+enum CardReportReason {
+  /// 해본 일이 사실이 아닌 것 같다
+  FALSE_EXPERIENCE
+  /// 다른 사람의 글이나 작업을 가져왔다
+  COPIED
+  /// 다른 사람의 개인정보나 회사의 비밀이 들어 있다
+  PRIVATE_INFO
+  /// 불쾌하거나 차별하는 말을 한다
+  OFFENSIVE
+  /// 구직과 상관없는 광고다
+  SPAM
+  OTHER
+}
+
+/// 기업이 공개 카드를 신고한 기록. 기업과 카드마다 하나이고, 처리가 끝난 뒤 다시 신고하면 새 내용으로 바꾼다
+model CardReport {
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @db.Uuid
+  candidateId String           @db.Uuid
+  reason      CardReportReason
+  detail      String?
+  status      ReportStatus     @default(OPEN)
+  reportedAt  DateTime         @default(now())
+  reviewedAt  DateTime?
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate   Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, candidateId])
+  @@index([candidateId])
   @@index([status, reportedAt])
 }
 

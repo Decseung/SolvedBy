@@ -58,16 +58,9 @@ export class ModerationService {
   }
 
   async removeCard(id: string, reason: string, suspend = false) {
-    await this.apply('CARD', id, async (tx) => {
-      const removed = await this.takeDownCard(tx, id, reason);
-      if (!suspend) return removed;
-      // 이미 내린 카드의 주인도 정지할 수 있다.
-      const card = await tx.candidate.findUnique({
-        where: { id },
-        select: { userId: true },
-      });
-      return card && this.suspend(tx, card.userId, reason);
-    });
+    await this.apply('CARD', id, (tx) =>
+      this.takeDownCard(tx, id, reason, suspend),
+    );
   }
 
   async removeOffer(id: string, reason: string) {
@@ -143,11 +136,13 @@ export class ModerationService {
   /**
    * 비공개로 바꾸고, 운영자가 풀 때까지 다시 공개하지 못하게 한다. 이미 내렸으면 null.
    * 목록, 저장한 카드, 오퍼 보내기가 모두 isPublished를 보고 있어서 어디에서도 나오지 않는다.
+   * suspend면 주인의 계정도 정지한다. 이미 내린 카드의 주인도 정지할 수 있다.
    */
-  private async takeDownCard(
+  async takeDownCard(
     tx: Prisma.TransactionClient,
     id: string,
     reason: string,
+    suspend = false,
   ): Promise<Notice | null> {
     const [card] = await tx.candidate.updateManyAndReturn({
       where: { id, removedAt: null },
@@ -158,6 +153,13 @@ export class ModerationService {
       },
       select: { userId: true },
     });
+    if (suspend) {
+      const owner = await tx.candidate.findUnique({
+        where: { id },
+        select: { userId: true },
+      });
+      return owner && this.suspend(tx, owner.userId, reason);
+    }
     return card
       ? {
           userId: card.userId,

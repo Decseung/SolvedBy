@@ -10,13 +10,9 @@ import {
   useAction,
 } from "@/app/me/card/form";
 import { api } from "@/lib/client-api";
-import {
-  REPORT_REASONS,
-  type ReportReason,
-  type ReportStatus,
-} from "@/lib/report-reason";
+import type { ReportStatus } from "@/lib/report-reason";
 
-export interface OfferReport {
+export interface MyReport {
   status: ReportStatus;
 }
 
@@ -26,22 +22,28 @@ const RESULT = {
   DISMISSED: "신고를 확인했지만 문제를 찾지 못했어요.",
 };
 
-/** 받은 오퍼를 신고하고, 신고한 뒤에는 어떻게 됐는지 보여준다. */
-export function ReportOffer({
-  offerId,
-  companyName,
+/** 오퍼나 카드를 신고하고, 신고한 뒤에는 어떻게 됐는지 보여준다. */
+export function Report({
+  path,
+  reasons,
+  label,
+  hint,
   report,
   onReported,
 }: {
-  offerId: string;
-  companyName: string;
-  report: OfferReport | null;
-  onReported: (report: OfferReport) => void;
+  /** 신고를 보내는 API의 주소 */
+  path: string;
+  /** 고를 수 있는 이유. OTHER를 고르면 내용을 꼭 적게 한다. */
+  reasons: Record<string, string>;
+  label: string;
+  hint: string;
+  report: MyReport | null;
+  onReported: (report: MyReport) => void;
 }) {
   const id = useId();
   const { busy, error, setError, run } = useAction();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<ReportReason>();
+  const [reason, setReason] = useState<string>();
   const [detail, setDetail] = useState("");
   const openRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
@@ -60,7 +62,7 @@ export function ReportOffer({
     if (reason === "OTHER" && !text)
       return setError("어떤 일이 있었는지 적어 주세요.");
     run(async () => {
-      const next = await api<OfferReport>(`/offers/${offerId}/report`, {
+      const next = await api<MyReport>(path, {
         method: "PUT",
         body: { reason, ...(text && { detail: text }) },
       });
@@ -73,7 +75,7 @@ export function ReportOffer({
   }
 
   return (
-    <div className="mt-5 border-t border-line pt-3">
+    <>
       {report && (
         <p ref={resultRef} tabIndex={-1} className="py-2 font-semibold">
           {RESULT[report.status]}
@@ -83,11 +85,9 @@ export function ReportOffer({
         <form noValidate onSubmit={submit} className="pt-2">
           <fieldset disabled={busy} className="min-w-0">
             <legend className="font-bold">어떤 문제가 있나요?</legend>
-            <p className="text-base text-muted">
-              누가 신고했는지 {companyName}에 알리지 않아요.
-            </p>
+            <p className="text-base text-muted">{hint}</p>
             <div className="mt-2">
-              {(Object.keys(REPORT_REASONS) as ReportReason[]).map((value) => (
+              {Object.entries(reasons).map(([value, text]) => (
                 <label
                   key={value}
                   className="flex min-h-11 cursor-pointer items-center gap-3 py-1.5"
@@ -102,7 +102,7 @@ export function ReportOffer({
                     }}
                     className="size-5 shrink-0 accent-brand"
                   />
-                  {REPORT_REASONS[value]}
+                  {text}
                 </label>
               ))}
             </div>
@@ -148,10 +148,10 @@ export function ReportOffer({
             onClick={() => setOpen(true)}
             className={`${plainButton} -ml-4`}
           >
-            {report ? "다시 신고" : "이 오퍼 신고"}
+            {report ? "다시 신고" : label}
           </button>
         )
       )}
-    </div>
+    </>
   );
 }

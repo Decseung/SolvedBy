@@ -7,6 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import type { MyReport } from "@/components/report";
 import { api } from "@/lib/client-api";
 import { useSession } from "@/lib/session";
 
@@ -21,6 +22,8 @@ interface CardState {
   candidateId: string;
   isSaved: boolean;
   offer: CardOffer | null;
+  /** 우리 회사가 신고했으면 처리 상태 */
+  report: MyReport | null;
 }
 
 interface CardStates {
@@ -28,7 +31,10 @@ interface CardStates {
   find: (id: string) => Omit<CardState, "candidateId"> | undefined;
   isLoading: boolean;
   toggle: (id: string) => Promise<void>;
+  setReport: (id: string, report: MyReport) => void;
 }
+
+const UNTOUCHED = { isSaved: false, offer: null, report: null };
 
 const CardStatesContext = createContext<CardStates | null>(null);
 
@@ -73,32 +79,27 @@ export function CardStatesProvider({
 
   const current = company && loaded?.source === source ? loaded : undefined;
   const find = (id: string) =>
-    current?.states
-      ? (current.states.get(id) ?? { isSaved: false, offer: null })
-      : undefined;
+    current?.states ? (current.states.get(id) ?? UNTOUCHED) : undefined;
 
-  const setSaved = (id: string, isSaved: boolean) =>
+  const change = (id: string, next: Partial<CardState>) =>
     setLoaded((prev) => {
       if (prev?.source !== source || !prev.states) return prev;
-      const offer = prev.states.get(id)?.offer ?? null;
       const states = new Map(prev.states);
-      return {
-        source,
-        states: states.set(id, { candidateId: id, isSaved, offer }),
-      };
+      const before = states.get(id) ?? { ...UNTOUCHED, candidateId: id };
+      return { source, states: states.set(id, { ...before, ...next }) };
     });
 
   async function toggle(id: string) {
     const isSaved = !find(id)?.isSaved;
     setError("");
     // 누르자마자 바꾸고, 저장하지 못했으면 되돌린다.
-    setSaved(id, isSaved);
+    change(id, { isSaved });
     try {
       await api(`/me/company/saved-cards/${id}`, {
         method: isSaved ? "PUT" : "DELETE",
       });
     } catch (cause) {
-      setSaved(id, !isSaved);
+      change(id, { isSaved: !isSaved });
       setError((cause as Error).message);
     }
   }
@@ -109,6 +110,7 @@ export function CardStatesProvider({
         find,
         isLoading: status === "loading" || Boolean(company && !current),
         toggle,
+        setReport: (id, report) => change(id, { report }),
       }}
     >
       {children}

@@ -11,12 +11,9 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { AdminOnly, CurrentUser, Roles } from '../auth/auth.decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
+import { FindReportsDto } from '../common/report.dto.js';
 import { UserRole } from '../generated/prisma/enums.js';
-import {
-  FindReportsDto,
-  ReportOfferDto,
-  ReviewReportDto,
-} from './dto/offer-report.dto.js';
+import { ReportOfferDto, ReviewReportDto } from './dto/offer-report.dto.js';
 import { OfferReportsService } from './offer-reports.service.js';
 
 /** 지원자가 받은 오퍼를 신고한다. */

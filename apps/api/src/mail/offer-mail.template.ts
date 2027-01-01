@@ -1,5 +1,5 @@
 import { OfferMailType, OfferStatus } from '../generated/prisma/enums.js';
-import { escapeHtml, mailLayout } from './mail-layout.js';
+import { escapeHtml, mailButton, mailLayout } from './mail-layout.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -62,9 +62,7 @@ export function offerMail(offer: OfferMailData, webOrigin: string, now: Date) {
     subject,
     `<p style="margin:16px 0 0;font-size:17px;line-height:1.6;font-weight:600">${escapeHtml(offer.position)}</p>
 <p style="margin:4px 0 0;font-size:16px;line-height:1.6;color:#535b64">${escapeHtml(body)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:#084232;border-radius:12px">
-<a href="${escapeHtml(url)}" style="display:inline-block;padding:15px 24px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">${button}</a>
-</td></tr></table>`,
+${mailButton(url, button)}`,
   );
   const text = `${subject}\n\n${offer.position}\n${body}\n\n${button}: ${url}\n`;
   return { subject, text, html };

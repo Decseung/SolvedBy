@@ -21,11 +21,15 @@
   padding: 24px 20px 32px;
 }
 /* 이메일을 적는 동안에는 장면을 접어서 입력 칸이 키보드에 가리지 않게 한다. */
-.frame:has(details[open]) .stage {
-  height: 68px;
-}
-.frame:has(details[open]) .stage > * {
-  opacity: 0;
+@media (max-width: 1023.98px) {
+  .frame:has(details[open]) .stage,
+  .stage[data-folded] {
+    height: 68px;
+  }
+  .frame:has(details[open]) .stage > *,
+  .stage[data-folded] > * {
+    opacity: 0;
+  }
 }
 .stage > * {
   transition: opacity 200ms ease;
@@ -232,16 +236,12 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  .stage,
-  .frame:has(details[open]) .stage {
+  .stage {
     position: sticky;
     top: 12px;
     height: calc(100dvh - 24px);
     margin: 12px 0 12px 12px;
     border-radius: 32px;
-  }
-  .frame:has(details[open]) .stage > * {
-    opacity: 1;
   }
   .main {
     align-items: center;

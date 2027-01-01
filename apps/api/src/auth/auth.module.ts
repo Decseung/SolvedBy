@@ -21,6 +21,8 @@ import { OAuthRedirects } from './oauth/oauth-redirects.js';
 import { OAuthTokens } from './oauth/oauth-tokens.js';
 import { OAuthController } from './oauth/oauth.controller.js';
 import { OAuthService } from './oauth/oauth.service.js';
+import { PasswordResetsController } from './password-resets/password-resets.controller.js';
+import { PasswordResetsService } from './password-resets/password-resets.service.js';
 import { RolesGuard } from './roles.guard.js';
 
 @Module({
@@ -35,13 +37,19 @@ import { RolesGuard } from './roles.guard.js';
       }),
     }),
   ],
-  controllers: [AuthController, EmailCodesController, OAuthController],
+  controllers: [
+    AuthController,
+    EmailCodesController,
+    PasswordResetsController,
+    OAuthController,
+  ],
   // 모든 API는 기본적으로 로그인이 필요하고, @Public()을 붙인 곳만 열린다.
   // 적은 순서대로 실행된다: 누구인지 확인한 다음 역할을 검사한다.
   providers: [
     AuthService,
     AuthCookies,
     EmailCodesService,
+    PasswordResetsService,
     OAuthService,
     OAuthClient,
     OAuthTokens,

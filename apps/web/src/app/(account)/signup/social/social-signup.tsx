@@ -11,6 +11,7 @@ import {
   linkClass,
   RoleField,
   submitClass,
+  titleClass as title,
   withNext,
 } from "../../fields";
 import {
@@ -24,8 +25,6 @@ interface Pending {
   provider: string;
   email: string | null;
 }
-
-const title = "display text-[28px] lg:text-[38px]";
 
 export function SocialSignupLoading() {
   return (

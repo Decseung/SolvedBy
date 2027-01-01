@@ -1,0 +1,23 @@
+import s from "./scene.module.css";
+import { CardScene, LetterScene } from "./scenes";
+
+/** 한쪽은 장면, 한쪽은 할 일. 가입에서 기업을 고르면 장면이 편지로 바뀐다. */
+export function Frame({
+  scene,
+  children,
+}: {
+  scene: "letter" | "card";
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={s.frame}>
+      <div className={s.stage} data-scene={scene} aria-hidden="true">
+        {scene === "card" && <CardScene />}
+        <LetterScene />
+      </div>
+      <main className={s.main}>
+        <div className="w-full max-w-[400px]">{children}</div>
+      </main>
+    </div>
+  );
+}

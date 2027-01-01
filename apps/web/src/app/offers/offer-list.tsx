@@ -174,7 +174,7 @@ function Empty({ received, total }: { received: boolean; total: number }) {
           ]
         : [
             "/candidates",
-            "지원자 보기",
+            "카드 둘러보기",
             "아직 보낸 오퍼가 없어요.",
             "지원자가 해본 일을 읽고 먼저 제안해 보세요.",
           ];

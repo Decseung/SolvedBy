@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Byline } from "@/components/byline";
 import { clearCardDraft, readCardDraft } from "@/lib/card-draft";
 import { api, ApiError } from "@/lib/client-api";
-import { JOB_ROLES } from "@/lib/job-role";
+import { jobLabel } from "@/lib/job-role";
 import { RequireRole } from "@/lib/session";
 import { BasicForm } from "./basic-form";
 import { CaseSection } from "./case-section";
@@ -235,7 +235,7 @@ function Publication({
         className="flex min-h-[216px] flex-col rounded-3xl bg-white p-6 shadow-lift"
       >
         <p className="text-base font-semibold text-brand">
-          {shown.jobRole ? JOB_ROLES[shown.jobRole] : "직무"}
+          {shown.jobRole ? jobLabel(shown.jobRole, shown.jobDetail) : "직무"}
         </p>
         <p
           className={`display mt-2 mb-6 text-[26px] ${shown.headline.trim() ? "" : "text-hint"}`}

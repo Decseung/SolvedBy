@@ -12,7 +12,7 @@ Docker Desktop을 켠 뒤:
 docker compose up -d --wait
 cd apps/api
 npm install
-copy .env.example .env   # 그다음 JWT_SECRET 채우기
+copy .env.example .env   # 그다음 JWT_SECRET 채우기 (소셜 로그인은 아래 참고)
 npx prisma migrate dev
 npm run db:generate
 npm run db:seed
@@ -32,10 +32,41 @@ npm run dev
 
 샘플 계정: 지원자 `sample-a@example.com`, 기업 `sample-company@example.com`. 비밀번호는 둘 다 `solvedby-sample`.
 
+## 소셜 로그인 켜기
+설정하지 않아도 서버는 켜지고 이메일 로그인은 그대로 된다. 쓰고 싶은 곳만 골라 설정하면 된다. 각 사이트에서 앱을 만들어 **아이디와 비밀 키** 두 값을 받고, **콜백 주소**(로그인이 끝나고 돌아올 주소)를 등록한다. 콜백 주소는 한 글자도 다르면 안 된다. 내 컴퓨터에서 쓸 주소는 `https`가 아니라 `http`이고, 끝에 `/`를 붙이지 않는다.
+
+> **비밀 키는 `apps/api/.env`에만 적는다.** 이 파일은 git에 올라가지 않는다. `.env.example`, 코드, PR, 이슈, 채팅에는 적지 않는다. 실수로 올렸다면 글을 지우는 것으로는 부족하다. 각 사이트에서 키를 새로 만들고 옛 키를 없앤다.
+
+### 구글
+1. [Google Cloud Console](https://console.cloud.google.com/)에서 프로젝트를 만들고 **Google 인증 플랫폼**(Google Auth Platform)을 연다.
+2. **브랜딩**(Branding)에 앱 이름과 이메일을 적는다. **대상**(Audience)은 외부로 고르고, 테스트 상태라면 로그인해 볼 구글 계정을 테스트 사용자에 넣는다.
+3. **클라이언트**(Clients) → 클라이언트 만들기 → **웹 애플리케이션**을 고른다.
+4. **승인된 리디렉션 URI**에 `http://localhost:3000/auth/oauth/google/callback`을 넣는다.
+5. 클라이언트 ID는 `GOOGLE_CLIENT_ID`, 보안 비밀번호는 `GOOGLE_CLIENT_SECRET`에 적는다. 보안 비밀번호는 **만들 때 한 번만** 보인다.
+
+### 카카오
+1. [카카오디벨로퍼스](https://developers.kakao.com/console/app)에서 앱을 만든다.
+2. **[카카오 로그인] → [사용 설정]**의 상태를 ON으로 바꾼다.
+3. **[앱] → [플랫폼 키] → [REST API 키]**의 **리다이렉트 URI**에 `http://localhost:3000/auth/oauth/kakao/callback`을 넣는다.
+4. REST API 키는 `KAKAO_CLIENT_ID`, 같은 화면의 **클라이언트 시크릿**은 `KAKAO_CLIENT_SECRET`에 적는다.
+5. (선택) 이메일도 받으려면 비즈 앱으로 바꾼 뒤 **[카카오 로그인] → [동의항목]**에서 카카오계정(이메일)을 켠다. 켜지 않아도 로그인은 된다.
+
+### 깃허브
+1. 프로필 사진 → **Settings → Developer settings → OAuth apps → New OAuth App**을 누른다.
+2. **Homepage URL**은 `http://localhost:3000`, **Authorization callback URL**은 `http://localhost:3000/auth/oauth/github/callback`으로 적고 등록한다.
+3. Client ID는 `GITHUB_CLIENT_ID`에 적는다. **Generate a new client secret**으로 만든 값은 `GITHUB_CLIENT_SECRET`에 적는다.
+
+`.env`를 저장했으면 API 서버를 껐다 켠다. 꺼져 있는 소셜 로그인은 서버를 켤 때 로그에 나온다.
+
+자주 나는 오류: `redirect_uri_mismatch`나 `KOE006`은 등록한 콜백 주소가 다르다는 뜻이다. 구글은 바꾼 주소가 적용되기까지 몇 분에서 몇 시간이 걸릴 수 있다.
+
 ## 배포 전에
+- 소셜 로그인: 배포용 앱을 따로 만들고 콜백 주소를 `https://<실제 주소>/auth/oauth/<google|kakao|github>/callback`으로 등록한다. API의 `WEB_ORIGIN`도 같은 주소로 바꾼다. 구글은 대상(Audience)에서 앱을 게시해야 누구나 로그인할 수 있다.
+- API는 `NODE_ENV=production`으로 켠다. 그래야 로그인 쿠키가 https에서만 오간다.
+- 프록시와 서버의 접속 기록에 콜백 주소의 `?code=...`가 남지 않게 한다. `/auth/oauth/`는 물음표 뒤를 빼고 기록한다.
 - `API_URL`은 화면을 빌드할 때도 있어야 한다. `/api`, `/auth`를 넘길 주소가 빌드할 때 정해진다.
 - 앞단 프록시가 없으면 모든 방문자가 로그인·가입 횟수 제한(1분 10회)을 함께 쓴다. nginx 등에서 `X-Forwarded-For`를 새로 쓰게 하고 웹의 `TRUST_FORWARDED_FOR`와 API의 `TRUST_PROXY`를 설정한다.
-- 이메일 인증, 비밀번호 찾기, 기업 확인, 오퍼 알림이 아직 없다.
+- 이메일 인증, 비밀번호 찾기, 기업 확인, 오퍼 알림이 아직 없다. 이미 만든 계정에 소셜 계정을 연결하는 기능도 없어서, 이메일로 가입한 사람은 같은 이메일의 소셜 로그인으로 들어올 수 없다.
 
 ## 진행
 - [x] 1. 서버·DB 기반, 지원자 카드 목록·상세
@@ -44,3 +75,4 @@ npm run dev
 - [x] 4. 오퍼 보내기·수락·거절, 수락 후 연락처 공개
 - [x] 5. 랜딩, 카드 목록·상세 화면
 - [x] 6. 로그인, 내 카드, 오퍼 화면
+- [x] 7. 세부 직무, 구글·카카오·깃허브 로그인, 로그인·가입 화면 새 디자인

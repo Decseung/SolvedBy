@@ -178,8 +178,8 @@ function Done({ sent }: { sent: boolean }) {
       </p>
       <p className={`mt-2 text-base ${sent ? "" : "text-muted"}`}>
         {sent
-          ? "지원자는 14일 안에 답할 수 있어요."
-          : "한 지원자에게는 한 번만 보낼 수 있어요."}
+          ? "상대는 14일 안에 답할 수 있어요."
+          : "한 사람에게는 한 번만 보낼 수 있어요."}
       </p>
       <Link
         href="/offers"

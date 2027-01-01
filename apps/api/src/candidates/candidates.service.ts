@@ -8,6 +8,7 @@ const publicCard = {
   id: true,
   displayName: true,
   jobRole: true,
+  jobDetail: true,
   headline: true,
   skills: true,
   createdAt: true,
@@ -17,10 +18,17 @@ const publicCard = {
 export class CandidatesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll({ jobRole, skill, page, pageSize }: ListCandidatesDto) {
+  async findAll({
+    jobRole,
+    jobDetail,
+    skill,
+    page,
+    pageSize,
+  }: ListCandidatesDto) {
     const where: Prisma.CandidateWhereInput = {
       isPublished: true,
       jobRole,
+      jobDetail,
       ...(skill && { skillKeys: { has: skill.trim().toLowerCase() } }),
     };
 

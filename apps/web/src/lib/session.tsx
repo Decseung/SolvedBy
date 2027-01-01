@@ -15,7 +15,8 @@ import { api, ApiError, onSessionExpired } from "./client-api";
 
 export interface SessionUser {
   id: string;
-  email: string;
+  /** 카카오와 깃허브로 가입하면 없을 수 있다. */
+  email: string | null;
   role: "CANDIDATE" | "COMPANY";
   company: { id: string; name: string } | null;
 }

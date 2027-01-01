@@ -7,7 +7,7 @@ export default function CandidateNotFound() {
         카드를 찾을 수 없어요
       </h1>
       <p className="mt-4 text-lg text-muted">
-        지원자가 비공개로 바꿨거나 주소가 잘못됐을 수 있어요.
+        비공개로 바뀌었거나 주소가 잘못됐을 수 있어요.
       </p>
       <Link
         href="/candidates"

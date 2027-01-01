@@ -77,7 +77,7 @@ function Menu({ pathname }: { pathname: string | null }) {
         aria-label="주요 메뉴"
         className="-mr-2.5 ml-auto flex flex-wrap justify-end font-[550] text-base sm:-mr-3.5"
       >
-        {link("/candidates", "지원자 보기")}
+        {link("/candidates", "카드 둘러보기")}
         {user?.role === "CANDIDATE" && link("/me/card", "내 카드")}
         {user &&
           link("/offers", user.role === "COMPANY" ? "보낸 오퍼" : "오퍼")}

@@ -2,9 +2,10 @@
 
 import { useId, useState } from "react";
 import { api } from "@/lib/client-api";
-import { JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { JOB_DETAILS, JOB_ROLES, type JobRole } from "@/lib/job-role";
 import {
   ErrorText,
+  inputClass,
   primaryButton,
   secondaryButton,
   TextField,
@@ -42,6 +43,9 @@ export function BasicForm({
   const { busy, error, setError, run } = useAction();
   const [saved, setSaved] = useState(false);
   const skills = parseSkills(values.skills);
+  const details = values.jobRole
+    ? Object.entries(JOB_DETAILS[values.jobRole])
+    : [];
 
   const set = (patch: Partial<BasicValues>) => {
     setSaved(false);
@@ -70,6 +74,7 @@ export function BasicForm({
         body: {
           displayName,
           jobRole: values.jobRole,
+          jobDetail: values.jobDetail || null,
           headline,
           skills,
           contactEmail: values.contactEmail.trim(),
@@ -90,29 +95,63 @@ export function BasicForm({
           max={30}
           placeholder="예: 민서"
         />
-        <fieldset className="min-w-0">
-          <legend className="font-semibold">직무</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 min-[380px]:gap-1.5 sm:grid-cols-4 sm:gap-2">
-            {Object.entries(JOB_ROLES).map(([role, label]) => (
-              <label
-                key={role}
-                className="relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-face px-1 text-center text-base font-[550] transition-colors hover:bg-face-deep has-checked:font-bold has-checked:text-brand has-checked:bg-brand-soft has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-brand has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand"
-              >
-                {/* 고르지 않고 저장하면 브라우저 안내가 이 자리에 뜨도록, 숨기지 않고 투명하게 겹친다. */}
-                <input
-                  type="radio"
-                  name={`${id}-role`}
-                  required
-                  value={role}
-                  checked={values.jobRole === role}
-                  onChange={() => set({ jobRole: role as JobRole })}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                />
-                {label}
-              </label>
-            ))}
+        <div>
+          <label htmlFor={`${id}-role`} className="font-semibold">
+            직무
+          </label>
+          <div className="relative mt-2">
+            <select
+              id={`${id}-role`}
+              required
+              value={values.jobRole}
+              onChange={(event) =>
+                set({ jobRole: event.target.value as JobRole, jobDetail: "" })
+              }
+              className={`${inputClass} mt-0 cursor-pointer appearance-none pr-12 ${values.jobRole ? "" : "text-hint"}`}
+            >
+              <option value="" disabled>
+                골라 주세요
+              </option>
+              {Object.entries(JOB_ROLES).map(([role, label]) => (
+                <option key={role} value={role} className="text-ink">
+                  {label}
+                </option>
+              ))}
+            </select>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 fill-none stroke-current stroke-[2.2]"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 9.5 6 6 6-6" />
+            </svg>
           </div>
-        </fieldset>
+          {details.length > 0 && (
+            <fieldset className="mt-4 min-w-0">
+              <legend className="text-base text-muted">세부 직무 (선택)</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[["", "정하지 않음"], ...details].map(([detail, label]) => (
+                  <label
+                    key={detail}
+                    className="relative flex min-h-11 cursor-pointer items-center rounded-xl bg-face px-3.5 text-base font-[550] transition-colors hover:bg-face-deep has-checked:bg-brand-soft has-checked:text-brand has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-brand has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand"
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-detail`}
+                      value={detail}
+                      checked={values.jobDetail === detail}
+                      onChange={() => set({ jobDetail: detail })}
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </div>
         <TextField
           label="무엇을 해봤나요?"
           value={values.headline}

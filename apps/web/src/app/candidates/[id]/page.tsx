@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { Byline } from "@/components/byline";
 import { getCandidate, getCandidates } from "@/lib/api";
-import { JOB_ROLES, type JobRole } from "@/lib/job-role";
+import { JOB_ROLES, jobLabel, type JobRole } from "@/lib/job-role";
 import { OfferBox } from "./offer-box";
 
 // 제목과 본문이 같은 카드를 쓰므로 한 요청 안에서는 한 번만 부른다.
@@ -69,7 +69,9 @@ async function Candidate({
             </h1>
             <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg md:mt-6 md:text-xl">
               <Byline name={candidate.displayName} className="font-[650]" />
-              <span className="text-muted">{JOB_ROLES[candidate.jobRole]}</span>
+              <span className="text-muted">
+                {jobLabel(candidate.jobRole, candidate.jobDetail)}
+              </span>
             </p>
             {candidate.skills.length > 0 && (
               <div className="mt-8">
@@ -149,7 +151,7 @@ async function Candidate({
         >
           <OfferBox candidateId={candidate.id} />
           <p className="mt-5 px-1 text-base text-muted first:mt-0">
-            연락처는 지원자가 오퍼를 수락한 기업에만 공개돼요.
+            연락처는 오퍼를 수락한 기업에만 공개돼요.
           </p>
         </aside>
       </div>
@@ -176,7 +178,7 @@ async function SameRole({
   return (
     <section className="mt-24 md:mt-36">
       <h2 className="display text-[26px] md:text-[32px]">
-        다른 {JOB_ROLES[jobRole]} 지원자가 해본 일
+        {JOB_ROLES[jobRole]} 카드 더 보기
       </h2>
       <ul className="mt-6 grid gap-3 md:mt-8 md:grid-cols-3 md:gap-4">
         {cards.slice(0, 3).map((card) => (
@@ -188,10 +190,12 @@ async function SameRole({
               <h3 className="text-[21px] leading-[1.38] font-bold tracking-[-0.035em]">
                 {card.headline}
               </h3>
-              <Byline
-                name={card.displayName}
-                className="mt-auto pt-6 text-base font-[650]"
-              />
+              <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-6 text-base">
+                <Byline name={card.displayName} className="font-[650]" />
+                <span className="text-muted">
+                  {jobLabel(card.jobRole, card.jobDetail)}
+                </span>
+              </span>
             </Link>
           </li>
         ))}

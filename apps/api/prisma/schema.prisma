@@ -35,6 +35,8 @@ model Candidate {
   userId       String        @unique @db.Uuid
   displayName  String
   jobRole      JobRole
+  /// jobRole 안의 세부 직무 코드(src/common/job-details.ts). 고르지 않으면 null
+  jobDetail    String?
   /// 카드 맨 위에 보이는 "해본 일" 한 문장
   headline     String
   skills       String[]
@@ -78,14 +80,36 @@ enum UserRole {
 /// 로그인 계정. 지원자와 기업이 함께 쓴다.
 model User {
   id            String         @id @default(uuid()) @db.Uuid
-  email         String         @unique
-  /// 비밀번호 원문은 저장하지 않는다
-  passwordHash  String
+  /// 로그인에 쓰는 이메일. 소셜 계정이 확인된 이메일을 주지 않으면 null
+  email         String?        @unique
+  /// 비밀번호 원문은 저장하지 않는다. 소셜 로그인만 쓰는 계정은 null
+  passwordHash  String?
   role          UserRole
   createdAt     DateTime       @default(now())
   company       Company?
   candidate     Candidate?
   refreshTokens RefreshToken[]
+  oauthAccounts OAuthAccount[]
+}
+
+/// 주소(/auth/oauth/:provider)에 쓰는 이름과 같다
+enum OAuthProvider {
+  google
+  kakao
+  github
+}
+
+/// 소셜 계정과 회원의 연결. 이메일은 바뀔 수 있어서 provider가 주는 고유 번호로만 찾는다
+model OAuthAccount {
+  id                String        @id @default(uuid()) @db.Uuid
+  provider          OAuthProvider
+  providerAccountId String
+  userId            String        @db.Uuid
+  createdAt         DateTime      @default(now())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Company {

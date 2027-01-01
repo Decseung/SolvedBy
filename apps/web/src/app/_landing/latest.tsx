@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCandidates } from "@/lib/api";
-import { JOB_ROLES } from "@/lib/job-role";
+import { jobLabel } from "@/lib/job-role";
 import s from "./landing.module.css";
 import { Tick } from "@/components/logo";
 
@@ -47,7 +47,7 @@ export async function Latest() {
                 <Tick />
                 <span>{card.displayName}</span>
               </span>
-              <span>{JOB_ROLES[card.jobRole]}</span>
+              <span>{jobLabel(card.jobRole, card.jobDetail)}</span>
             </span>
           </Link>
         </li>

@@ -31,6 +31,8 @@ interface Offer extends OfferTerms, OfferDetails {
   createdAt: string;
   expiresAt: string;
   respondedAt: string | null;
+  /** 이 오퍼로 주고받은 메시지 수 */
+  messageCount: number;
 }
 
 export interface ReceivedOffer extends Omit<Offer, "position" | "message"> {
@@ -311,6 +313,29 @@ function PreferenceAccess({
   );
 }
 
+/** 이 오퍼의 대화로 간다. 대화할 수 없고 지난 대화도 없으면 나오지 않는다. */
+function ChatLink({
+  offer,
+  canStart,
+  className = "",
+}: {
+  offer: Pick<Offer, "id" | "status" | "messageCount">;
+  /** 내가 먼저 말을 걸 수 있는지 */
+  canStart: boolean;
+  className?: string;
+}) {
+  if (offer.messageCount === 0 && !canStart) return null;
+  return (
+    <Link href={`/chats/${offer.id}`} className={`${secondary} ${className}`}>
+      {offer.messageCount > 0
+        ? "대화 보기"
+        : offer.status === "PENDING"
+          ? "수락 전에 물어보기"
+          : "대화하기"}
+    </Link>
+  );
+}
+
 const panel = "rounded-[28px] p-5 sm:p-7";
 
 export function ReceivedOfferItem({
@@ -506,6 +531,14 @@ export function ReceivedOfferItem({
             </button>
           </div>
         ))}
+      <ChatLink
+        offer={offer}
+        canStart={
+          offer.company.isVerified &&
+          (offer.status === "PENDING" || offer.status === "ACCEPTED")
+        }
+        className="mt-2"
+      />
       {error && (
         <p role="alert" className="mt-3 text-base font-medium text-danger">
           {error}
@@ -516,7 +549,7 @@ export function ReceivedOfferItem({
           path={`/offers/${offer.id}/report`}
           reasons={OFFER_REPORT_REASONS}
           label="이 오퍼 신고"
-          hint={`누가 신고했는지 ${offer.company.name}에 알리지 않아요.`}
+          hint={`누가 신고했는지 ${offer.company.name}에 알리지 않아요.${offer.messageCount > 0 ? " 운영자가 주고받은 대화도 확인해요." : ""}`}
           report={offer.report}
           onReported={(report) => onChanged({ ...offer, report })}
         />
@@ -574,6 +607,13 @@ export function SentOfferItem({
             </div>
           )}
         </div>
+      )}
+      {offer.status !== "REMOVED" && (
+        <ChatLink
+          offer={offer}
+          canStart={offer.status === "ACCEPTED"}
+          className="mt-3"
+        />
       )}
       <p className="mt-3 font-semibold">{offer.position}</p>
       <p className="text-base text-muted">

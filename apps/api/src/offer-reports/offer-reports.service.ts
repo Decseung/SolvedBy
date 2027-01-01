@@ -13,6 +13,9 @@ import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReportOfferDto, ReviewReportDto } from './dto/offer-report.dto.js';
 
+// 운영자는 최근 대화만 본다.
+const MAX_MESSAGES = 200;
+
 @Injectable()
 export class OfferReportsService {
   constructor(
@@ -87,6 +90,7 @@ export class OfferReportsService {
                 onboarding: true,
                 nextSteps: true,
                 team: true,
+                messageCount: true,
                 createdAt: true,
                 removedAt: true,
                 company: {
@@ -136,6 +140,31 @@ export class OfferReportsService {
       },
     );
     return { items, total, page, pageSize };
+  }
+
+  /** 신고한 오퍼의 대화. 신고가 없는 대화는 운영자도 볼 수 없다. */
+  async findMessages(id: string) {
+    const report = await this.prisma.offerReport.findUnique({
+      where: { id },
+      select: {
+        offer: {
+          select: {
+            messages: {
+              orderBy: { number: 'desc' },
+              take: MAX_MESSAGES,
+              select: {
+                number: true,
+                sender: true,
+                text: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!report) throw new NotFoundException('신고를 찾을 수 없습니다.');
+    return { items: report.offer.messages.reverse() };
   }
 
   async review(

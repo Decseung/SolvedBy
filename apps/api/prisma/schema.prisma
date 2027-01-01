@@ -304,43 +304,71 @@ enum SalaryPeriod {
 
 /// 기업이 지원자에게 보낸 제안
 model Offer {
-  id                 String          @id @default(uuid()) @db.Uuid
-  companyId          String          @db.Uuid
-  candidateId        String          @db.Uuid
-  position           String
-  message            String
+  id                    String          @id @default(uuid()) @db.Uuid
+  companyId             String          @db.Uuid
+  candidateId           String          @db.Uuid
+  position              String
+  message               String
   /// 근무 조건. 새 오퍼는 꼭 적는다. 이 항목이 생기기 전에 보낸 오퍼만 null
-  employmentType     EmploymentType?
-  workplace          String?
-  salaryPeriod       SalaryPeriod?
+  employmentType        EmploymentType?
+  workplace             String?
+  salaryPeriod          SalaryPeriod?
   /// 원 단위
-  salaryMin          Int?
+  salaryMin             Int?
   /// 정해진 금액이면 null
-  salaryMax          Int?
+  salaryMax             Int?
   /// 기업이 먼저 설명하는 것. 새 오퍼는 team만 선택이고, 이 항목이 생기기 전에 보낸 오퍼는 null
-  firstTasks         String?
-  onboarding         String?
-  nextSteps          String?
-  team               String?
+  firstTasks            String?
+  onboarding            String?
+  nextSteps             String?
+  team                  String?
   /// 만료는 따로 저장하지 않고 expiresAt으로 판단한다
-  status             OfferStatus     @default(PENDING)
-  createdAt          DateTime        @default(now())
-  expiresAt          DateTime
-  respondedAt        DateTime?
+  status                OfferStatus     @default(PENDING)
+  createdAt             DateTime        @default(now())
+  expiresAt             DateTime
+  respondedAt           DateTime?
   /// 지원자가 이 기업에 희망 조건을 연 시각. 닫으면 null
-  preferenceOpenedAt DateTime?
+  preferenceOpenedAt    DateTime?
+  /// 대화는 오퍼마다 하나다. 메시지에 1부터 차례로 번호를 붙이므로 마지막 번호와 같다
+  messageCount          Int             @default(0)
+  lastMessageAt         DateTime?
+  /// 어디까지 읽었고, 어디까지 메일로 알렸는지
+  candidateReadNumber   Int             @default(0)
+  companyReadNumber     Int             @default(0)
+  candidateMailedNumber Int             @default(0)
+  companyMailedNumber   Int             @default(0)
+  /// 대화를 끝낸 쪽. 끝낸 쪽만 다시 열 수 있다
+  chatClosedBy          UserRole?
+  messages              ChatMessage[]
   /// 운영자가 내린 시각과 이유. status는 그대로 두어서 풀면 내리기 전으로 돌아간다
-  removedAt          DateTime?
-  removedReason      String?
-  company            Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  candidate          Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  mails              OfferMail[]
-  report             OfferReport?
+  removedAt             DateTime?
+  removedReason         String?
+  company               Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate             Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  mails                 OfferMail[]
+  report                OfferReport?
 
   /// 한 기업은 같은 지원자에게 한 번만 제안할 수 있다
   @@unique([companyId, candidateId])
   @@index([candidateId, createdAt])
   @@index([companyId, createdAt])
+  @@index([lastMessageAt])
+}
+
+/// 지원자와 기업이 주고받은 메시지 하나
+model ChatMessage {
+  offerId   String   @db.Uuid
+  /// 대화 안에서의 순서. 1부터 빈 번호 없이 이어진다
+  number    Int
+  sender    UserRole
+  text      String
+  /// 화면이 만든 번호. 같은 메시지를 다시 보내도 한 번만 저장한다
+  clientId  String   @db.Uuid
+  createdAt DateTime @default(now())
+  offer     Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@id([offerId, number])
+  @@unique([offerId, clientId])
 }
 
 enum ReportReason {

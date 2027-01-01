@@ -19,6 +19,7 @@ import {
   preferenceFields,
 } from '../job-preference/job-preference.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeHub } from '../realtime/realtime-hub.js';
 import {
   FindSentOffersDto,
   type SentGroup,
@@ -48,6 +49,7 @@ const offerFields = {
   createdAt: true,
   expiresAt: true,
   respondedAt: true,
+  messageCount: true,
 } satisfies Prisma.OfferSelect;
 
 /** 지원자가 수락할지 정할 때 보는 회사 정보 */
@@ -139,7 +141,10 @@ const sentGroups = (now: Date): Record<SentGroup, Prisma.OfferWhereInput> => ({
 
 @Injectable()
 export class OffersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly hub: RealtimeHub,
+  ) {}
 
   async send(userId: string, { candidateId, ...content }: SendOfferDto) {
     const { salaryMin, salaryMax } = content;
@@ -409,7 +414,24 @@ export class OffersService {
       }
       throw new ConflictException('이미 답했거나 기한이 지난 오퍼입니다.');
     }
+    await this.tellChat(id);
     return toReceived(offer);
+  }
+
+  /** 대화창을 열어 둔 사람에게 답이 나왔다고 알린다. */
+  private async tellChat(id: string) {
+    const offer = await this.prisma.offer.findUnique({
+      where: { id },
+      select: {
+        candidate: { select: { userId: true } },
+        company: { select: { userId: true } },
+      },
+    });
+    if (!offer) return;
+    this.hub.send([offer.candidate.userId, offer.company.userId], {
+      type: 'changed',
+      chatId: id,
+    });
   }
 
   async openPreference(userId: string, id: string, isOpen: boolean) {

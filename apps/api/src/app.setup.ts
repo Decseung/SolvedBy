@@ -1,6 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { WsAdapter } from '@nestjs/platform-ws';
 import cookieParser from 'cookie-parser';
 
 // 실제 서버와 테스트가 같은 설정을 쓰도록 한곳에 모은다.
@@ -15,6 +16,7 @@ export function setupApp(app: INestApplication) {
     'trust proxy',
     app.get(ConfigService).get<string>('TRUST_PROXY') || 'loopback',
   );
+  app.useWebSocketAdapter(new WsAdapter(app));
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({

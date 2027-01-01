@@ -44,6 +44,11 @@ export class AdminReportsController {
     return this.reports.findAll(query);
   }
 
+  @Get(':id/messages')
+  findMessages(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reports.findMessages(id);
+  }
+
   @HttpCode(204)
   @Put(':id/review')
   review(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReviewReportDto) {
